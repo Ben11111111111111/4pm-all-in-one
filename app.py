@@ -13016,7 +13016,21 @@ body { font-family: 'Noto Serif KR', 'Batang', serif; font-size: 10.9pt; line-he
 body.a4 .pg { zoom: 0.8155; }
 .pg-in { position: absolute; top: var(--mt); bottom: var(--mb); left: var(--ml); right: var(--mr); display: flex; flex-direction: column; }
 .pcols { flex: 1 1 0; min-height: 0; overflow: hidden; }
-#pages.measuring .pcols { padding-bottom: 5mm; }  /* 나눌 때는 5mm 짧게 재서, 인쇄할 때 줄바꿈이 조금 달라져도 넘치지 않게 */
+#pages.measuring .pcols { padding-bottom: 8mm; }  /* 나눌 때는 8mm(한 줄 남짓) 짧게 재서, 인쇄할 때 줄바꿈이 조금 달라져도 넘치지 않게 */
+/* 나눈 뒤에는 쪽마다 왼쪽 단·오른쪽 단을 따로 고정 (2026-11-28: 인쇄 때 줄바꿈이 한 줄 달라지자 문항이 옆 단으로 밀리면서 끝 문항이 종이 밖으로 사라짐)
+   → 줄이 달라져도 그 단 안에서 아래로만 늘어나고, 다른 단·다른 쪽의 문항은 움직이지 않음 */
+.pcols.fixed { column-count: auto; column-rule: 0; display: flex; justify-content: space-between; position: relative; overflow: visible; }
+.pcols.fixed > .pc { flex: 0 0 auto; width: calc((100% - 9mm) / 2); min-width: 0; }
+.pcols.fixed.two::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; margin-left: -.5px; border-left: 1px solid #111; }
+.pc.pend { display: flex; flex-direction: column; }
+.pc.pend > .pcb { flex: 0 0 auto; }
+.pc.pend > .pinned { flex: 0 0 auto; margin-top: auto; }  /* 끝 '확인 사항' 칸: 오른쪽 단 맨 아래 (위 글이 늘어나면 같이 밀려 내려가 겹치지 않음) */
+.endm { margin-top: -8.5mm !important; }  /* 끝 칸을 잴 때: 위 문항과 3mm만 띄우고, 아래 남겨 둔 8mm 중 6mm까지 써도 되게 (끝 칸 하나 때문에 새 쪽이 생기지 않도록) */
+.pc.pend > .pcb > :last-child { margin-bottom: 3mm !important; }
+.cut-a { margin-bottom: 0 !important; border-bottom: 0 !important; padding-bottom: 0 !important; }  /* 단 끝에서 잘린 칸: 아래가 열린 채 다음 단으로 이어짐 */
+.cut-b { margin-top: 0 !important; border-top: 0 !important; padding-top: 0 !important; }
+.cut-j { text-align-last: justify; }  /* 문단 중간에서 잘린 줄은 문단 끝이 아니므로 양쪽 맞춤 그대로 */
+.cut-i { text-indent: 0 !important; }
 .cols { column-count: 2; column-gap: 9mm; column-rule: 1px solid #111; column-fill: auto; }
 /* 스크립트가 못 돌 때만 보이는 이어진 2단 시험지 */
 #flow { background: #fff; width: 257mm; margin: 8mm auto; padding: 13mm 14mm; }
@@ -13027,8 +13041,6 @@ body.paged #flow { display: none; }
 .pno { flex: 0 0 auto; position: relative; width: 13mm; height: 7.5mm; border: 1px solid #111; font-family: 'Noto Serif KR', serif; font-size: 10pt; line-height: 1;
   background: linear-gradient(to bottom right, transparent calc(50% - .6px), #111 calc(50% - .6px), #111 calc(50% + .6px), transparent calc(50% + .6px)); }
 .pno b { position: absolute; font-weight: 400; } .pno b:first-child { left: 1.4mm; top: .6mm; } .pno .tot { right: 1.4mm; bottom: .6mm; }
-/* 끝 '확인 사항' 칸은 실제 시험지처럼 마지막 쪽 오른쪽 단 맨 아래 (자리가 없으면 글 흐름 그대로) */
-.pg-in > .pinned { position: absolute; right: 0; bottom: 10mm; width: calc((100% - 9mm) / 2); margin: 0; }
 .addl { display: flex; justify-content: space-between; align-items: flex-end; font-family: 'Noto Sans KR', sans-serif; font-size: 9.5pt;
   line-height: 1.3; margin: 0 0 2.2mm; color: #222; }
 .addl .nm i { display: inline-block; width: 42mm; height: 1em; border-bottom: 1px solid #111; margin-left: 2mm; vertical-align: -1px; }
@@ -13131,8 +13143,11 @@ def final_page_css(paper: str = "B4") -> str:
 FINAL_PAGER_JS = r"""<script>
 (function () {
   /* 문항을 B4 쪽마다 2단으로 나눠 담음: 문항이 쪽을 넘으면 다음 쪽으로 (쪽이 많이 비면 선지·보기만 다음 쪽으로).
+     한 지문 묶음(지문 + 딸린 문제)은 같은 쪽에 — 다 안 들어가면 묶음째 다음 쪽으로.
+     다 나눈 뒤 쪽마다 왼쪽 단·오른쪽 단을 따로 고정 — 인쇄할 때 줄바꿈이 달라져도 문항이 옆 단·종이 밖으로 밀리지 않음.
      원본(#flow)은 그대로 두고 매번 복사해서 다시 나눔 — 글꼴이 늦게 와도, 인쇄 직전에도, 용지를 바꿔도 다시 맞춤 */
   var SRC = null, timer = null;
+  var END_RE = /(^| )(u|j)-end( |$)/;
   function over(cols) { return cols.scrollWidth > cols.clientWidth + 1; }
   function room(cols) {  // 이 쪽에 남은 높이 (왼쪽 단에 있으면 오른쪽 단 전체를 더함)
     var m = document.createElement('div'); m.style.height = '1px';
@@ -13168,25 +13183,84 @@ FINAL_PAGER_JS = r"""<script>
     if (over(cols) || !cont.children.length || !hasBody(b)) { cols.removeChild(b); return null; }
     return cont;
   }
-  function pinFits(cols, end) {  // 오른쪽 단 맨 아래에 붙인 끝 칸이 오른쪽 단 글과 겹치지 않는지
-    var c = cols.getBoundingClientRect(), mid = c.left + c.width / 2, low = c.top;
-    Array.prototype.forEach.call(cols.querySelectorAll('*'), function (e) {
-      if (e.children.length || !e.textContent.trim()) return;
-      Array.prototype.forEach.call(e.getClientRects(), function (r) { if (r.right > mid) low = Math.max(low, r.bottom); });
-    });
-    return end.getBoundingClientRect().top >= low + 6;
-  }
-  function placeEnd(cols, end, newPage) {  // 끝 '확인 사항' 칸: 실제 시험지처럼 마지막 쪽 오른쪽 단 맨 아래 → 자리 없으면 글 끝에 → 그래도 없으면 새 쪽
-    var inn = cols.parentNode;
-    end.classList.add('pinned'); inn.appendChild(end);
-    if (pinFits(cols, end)) return cols;
-    inn.removeChild(end); end.classList.remove('pinned');
+  function placeEnd(cols, end, newPage) {  // 끝 '확인 사항' 칸: 마지막 쪽에 들어가면 그 쪽에(단을 고정할 때 오른쪽 단 맨 아래로), 안 들어가면 새 쪽
+    end.classList.add('endm');
     cols.appendChild(end);
     if (!over(cols)) return cols;
     cols.removeChild(end);
     cols = newPage(false);
-    end.classList.add('pinned'); cols.parentNode.appendChild(end);
+    cols.appendChild(end);
     return cols;
+  }
+  /* ── 단 고정: 2단으로 흘려 잰 자리를 읽어, 왼쪽 단 칸과 오른쪽 단 칸에 옮겨 담음 ── */
+  function sideOf(n, mid) {  // 어느 단에 놓였는지: 0 왼쪽(또는 자리 없음) · 1 오른쪽 · -1 두 단에 걸침
+    var rs, l = false, r = false, i, q;
+    if (n.nodeType === 1) rs = n.getClientRects();
+    else if (n.nodeType === 3) { var g = document.createRange(); g.selectNodeContents(n); rs = g.getClientRects(); }
+    else return 0;
+    for (i = 0; i < rs.length; i++) {
+      q = rs[i];
+      if (!q.width && !q.height) continue;
+      if (q.right <= mid + 1) l = true; else if (q.left >= mid - 1) r = true; else { l = true; r = true; }
+    }
+    return l && r ? -1 : (r ? 1 : 0);
+  }
+  function inlineNode(n) { return n.nodeType === 3 || (n.nodeType === 1 && /^inline/.test(window.getComputedStyle(n).display)); }
+  function cutText(t, mid) {  // 글 마디에서 오른쪽 단으로 넘어간 첫 글자부터 떼어 냄
+    var g = document.createRange(), len = t.nodeValue.length, o, rs, i;
+    for (o = 0; o < len; o++) {
+      g.setStart(t, o); g.setEnd(t, o + 1);
+      rs = g.getClientRects();
+      for (i = 0; i < rs.length; i++) {
+        if ((rs[i].width || rs[i].height) && rs[i].left >= mid - 1) return o ? t.splitText(o) : t;
+      }
+    }
+    return null;
+  }
+  function cut(el, mid) {  // 경계(mid: 두 단 사이, 또는 쪽을 넘친 자리)에 걸친 el에서 경계 오른쪽에 놓인 뒷부분을 떼어, 같은 껍데기에 담아 돌려줌. 못 나누면 null (자리는 모두 읽은 뒤에 옮김)
+    var st = window.getComputedStyle(el), blk = st.display === 'block', just = st.textAlign === 'justify';
+    if (!blk && st.display !== 'inline') return null;  // 표·격자처럼 나눌 수 없는 칸
+    var n = el.firstChild, s = 0, sub = null, x, tail, mid_line;
+    while (n && (s = sideOf(n, mid)) === 0) n = n.nextSibling;
+    if (!n) return null;
+    mid_line = inlineNode(n);  // 글줄 중간에서 잘림 (문단 사이가 아니라)
+    if (s === -1) {
+      sub = n.nodeType === 1 ? cut(n, mid) : cutText(n, mid);
+      if (!sub) return null;
+      n = n.nodeType === 1 ? n.nextSibling : sub;
+    }
+    tail = el.cloneNode(false);
+    if (sub && sub !== n) tail.appendChild(sub);
+    while (n) { x = n.nextSibling; tail.appendChild(n); n = x; }
+    if (blk) {
+      el.classList.add('cut-a'); tail.classList.add('cut-b');
+      if (mid_line) { if (just) el.classList.add('cut-j'); tail.classList.add('cut-i'); }
+    }
+    return tail;
+  }
+  function freeze(cols) {  // 한 쪽을 왼쪽 단 칸 + 오른쪽 단 칸으로 고정. 못 하면 false (그 쪽은 흘린 2단 그대로 둠)
+    var c = cols.getBoundingClientRect(), mid = c.left + c.width / 2;
+    var kids = Array.prototype.slice.call(cols.children), sides = [], i, s, at = -1, tail = null, right = false;
+    var end = kids.length && END_RE.test(kids[kids.length - 1].className) ? kids.pop() : null;
+    for (i = 0; i < kids.length; i++) {
+      s = right ? 1 : sideOf(kids[i], mid);
+      if (s === -1) at = i;
+      if (s !== 0) right = true;
+      sides.push(s);
+    }
+    if (at >= 0) { tail = cut(kids[at], mid); if (!tail) return false; tail.classList.add('cont'); }
+    var mk = function (cl) { var d = document.createElement('div'); d.className = cl; return d; };
+    var L = mk('pc'), R = mk('pc'), box = R;
+    if (end) { R.className = 'pc pend'; box = mk('pcb'); R.appendChild(box); }
+    for (i = 0; i < kids.length; i++) {
+      if (sides[i] === 1) box.appendChild(kids[i]);
+      else { L.appendChild(kids[i]); if (i === at) box.appendChild(tail); }
+    }
+    if (end) { end.classList.remove('endm'); end.classList.add('pinned'); R.appendChild(end); }
+    cols.appendChild(L); cols.appendChild(R);
+    cols.classList.add('fixed');
+    if (end || box.children.length) cols.classList.add('two');
+    return true;
   }
   function paginate() {
     var flow = document.getElementById('flow'), pages = document.getElementById('pages');
@@ -13196,11 +13270,11 @@ FINAL_PAGER_JS = r"""<script>
       var src = SRC.cloneNode(true);
       var head = src.querySelector('.first-head');
       var blocks = Array.prototype.slice.call(src.querySelector('.cols').children);
-      var end = blocks.length && /(^| )(u|j)-end( |$)/.test(blocks[blocks.length - 1].className) ? blocks.pop() : null;
+      var end = blocks.length && END_RE.test(blocks[blocks.length - 1].className) ? blocks.pop() : null;
       pages.innerHTML = '';
       pages.classList.add('measuring');
       document.body.classList.add('paged');
-      var n = 0, bad = 0;
+      var n = 0, bad = 0, apart = 0, loose = 0, all = [];
       var newPage = function (first) {
         n++;
         var pg = document.createElement('div'); pg.className = 'pg';
@@ -13212,11 +13286,27 @@ FINAL_PAGER_JS = r"""<script>
         f.innerHTML = '<span class="fl">' + (cfg.fl || '') + '</span><span class="pno"><b>' + n + '</b><b class="tot"></b></span><span class="fr">' + (cfg.fr || '') + '</span>';
         inn.appendChild(f);
         pages.appendChild(pg);
+        all.push(cols);
         return cols;
       };
-      var cols = newPage(true);
-      for (var i = 0; i < blocks.length; i++) {
+      var cols = newPage(true), i = 0, k, grp;
+      var put = function (to) { for (var a = 0; a < grp.length; a++) to.appendChild(grp[a]); return !over(to); };
+      var take = function (from) { for (var a = 0; a < grp.length; a++) from.removeChild(grp[a]); };
+      while (i < blocks.length) {
+        var g = Math.min(parseInt(blocks[i].getAttribute('data-n'), 10) || 0, blocks.length - 1 - i);
+        if (g) {  // 한 지문 묶음: 지문과 딸린 문제를 같은 쪽에 (이 쪽에 다 안 들어가면 묶음째 새 쪽으로)
+          grp = blocks.slice(i, i + 1 + g);
+          if (put(cols)) { i += grp.length; continue; }
+          take(cols);
+          if (cols.children.length) {
+            cols = newPage(false);
+            if (put(cols)) { i += grp.length; continue; }
+            take(cols);
+          }
+          apart++;  // 한 쪽에 다 안 들어가는 긴 묶음: 새 쪽 맨 위부터 문항 하나씩 담음
+        }
         var b = blocks[i];
+        i++;
         cols.appendChild(b);
         if (!over(cols)) continue;
         cols.removeChild(b);
@@ -13228,15 +13318,32 @@ FINAL_PAGER_JS = r"""<script>
         }
         if (cont || cols.children.length) cols = newPage(false);
         cols.appendChild(cont || b);
+        var big = cont || b, guard = 0, rest;
+        while (over(cols) && guard++ < 20) {  // 한 문항이 한 쪽(2단)보다 길면: 둘째 단을 넘친 뒷부분을 떼어 다음 쪽에 이어 담음 (예전에는 넘친 부분이 안 보였음)
+          rest = cut(big, cols.getBoundingClientRect().right + 2);
+          if (!rest) break;
+          rest.classList.add('cont');
+          cols = newPage(false);
+          cols.appendChild(rest);
+          big = rest;
+        }
         if (over(cols)) bad++;
       }
       if (end) cols = placeEnd(cols, end, newPage);
+      for (k = 0; k < all.length; k++) {  // 잴 때와 같은 상태(아래 8mm 남김)에서 쪽마다 단을 고정
+        var ok = false;
+        try { ok = freeze(all[k]); } catch (e2) { console.error(e2); }
+        if (!ok) loose++;
+      }
       pages.classList.remove('measuring');
       var tot = String(n);
       Array.prototype.forEach.call(document.querySelectorAll('#pages .tot, .totp'), function (e) { e.textContent = tot; });
       document.body.setAttribute('data-pages', tot);
-      if (bad) { document.body.setAttribute('data-overflow', String(bad)); console.warn('FINAL: 한 쪽에 다 안 들어가는 문항 ' + bad); }
-      else document.body.removeAttribute('data-overflow');
+      var mark = function (name, v) { if (v) document.body.setAttribute(name, String(v)); else document.body.removeAttribute(name); };
+      mark('data-overflow', bad); mark('data-apart', apart); mark('data-loose', loose);
+      if (bad) console.warn('FINAL: 한 쪽에 다 안 들어가는 문항 ' + bad);
+      if (apart) console.warn('FINAL: 한 쪽에 다 안 들어가 두 쪽에 걸친 지문 묶음 ' + apart);
+      if (loose) console.warn('FINAL: 단을 고정하지 못한 쪽 ' + loose);
     } catch (err) {
       pages.innerHTML = ''; pages.classList.remove('measuring');
       document.body.classList.remove('paged');
@@ -13302,6 +13409,12 @@ def final_subject(subj, school: str, grade: str, series: str = "") -> str:
     d = final_default_subject(school, grade, series)
     s = str(subj or "").strip()
     return d if (not s or (s == "영어" and d != "영어")) else s
+
+def final_stem(stem, in_set: bool) -> str:
+    """시험지에 찍는 발문을 지문 자리에 맞춤: 지문 묶음 안에서는 '윗글의 ~'(지문이 위에 한 번), 단독 문제는 '다음 글의 ~'(지문이 발문 아래)
+    (은행에는 내용 일치·추론 유형 단독 문제가 '윗글의 ~'로 저장돼 있음 — 저장된 문제는 그대로 두고 찍을 때만 맞춤)"""
+    s = str(stem or "")
+    return re.sub(r"다음\s*글", "윗글", s) if in_set else re.sub(r"윗\s*글", "다음 글", s)
 
 def final_choices_html(ch: List) -> str:
     """선지: 빈 선지(밑줄 번호형)는 ①~⑤만 한 줄, '단어 …… 단어'는 실제 시험지처럼 (A)(B) 표, ⓐⓑ 조합·순서형은 한 줄에 3개, 나머지는 한 줄에 하나"""
@@ -13410,10 +13523,9 @@ def render_final_exam(qs: List[Dict], meta: Dict) -> str:
             last = i
             while last + 1 < len(qs) and keys[last + 1] == k:
                 last += 1
-            blocks.append(f"<div class='q set'><div class='sethead'>[{mc_no}~{mc_no + last - i}] 다음 글을 읽고 물음에 답하시오.</div>"
+            blocks.append(f"<div class='q set' data-n='{last - i + 1}'><div class='sethead'>[{mc_no}~{mc_no + last - i}] 다음 글을 읽고 물음에 답하시오.</div>"
                           f"<div class='passage'>{qb_paras(c.get('passage'))}</div></div>")
-        stem = qb_set_stem(c.get("stem")) if in_set and str(k).startswith("SET:") else c.get("stem")  # 한 지문 묶음: '윗글의 ~'
-        blocks.append(_final_q_html(r, label, stem, r.get("points", 0), in_set))
+        blocks.append(_final_q_html(r, label, final_stem(c.get("stem"), in_set), r.get("points", 0), in_set))  # 묶음 안: '윗글의 ~' · 단독: '다음 글의 ~'
     blocks.append(end)
     o = ["<div class='printbar'><span class='pnote'>실제 시험지와 같은 B4 크기예요. A4 종이에 뽑을 때는 A4를 누른 뒤 인쇄하세요 "
          "(인쇄 창의 '머리글과 바닥글'은 꺼 주세요).</span><button id='pb4' class='on' onclick=\"setPaper('B4')\">B4</button>"
