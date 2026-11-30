@@ -6583,7 +6583,7 @@ def qb_school_pack_load(sb, dna: Dict = None) -> Dict:
 
 # ---- 출제 규칙 버전 (2026-11-10): 학교 스타일을 담는 규칙을 바꿀 때마다 올리고, 만든 문제에 그때 버전을 남김 ----
 #   버전 기록이 없는 예전 문제는 v1.0으로 봄 (저장된 문제를 고치지 않고 읽을 때만 판단). 실제 기출은 버전 없음
-QB_RULES_VERSION = "1.9"
+QB_RULES_VERSION = "2.0"
 QB_RULES_HISTORY = [
     ("1.0", "~2026-11-09", "학교 스타일·지문 변형 비율·어법 출제 빈도·헷갈림 장치·난이도 판정 (선지 길이 기준 없음)"),
     ("1.1", "2026-11-10", "학년 반영 · 학교·학년·유형별 선지 길이(24~26년 실제 기출 30개 측정) · 상·최상 선지 어휘 기준"),
@@ -6608,6 +6608,9 @@ QB_RULES_HISTORY = [
     ("1.9", "2026-11-30", "FINAL 회차마다 다른 실제 기출을 틀로(같은 학기·같은 시험 먼저, 그다음 최근 시험 · '객관식만'이면 서술형 없던 기출만) · "
                           "교과서는 이번 학기 중간처럼 한 지문 한 문제(짧은 단락만 이어 붙여 150~320단어) · 지문이 실제 기출 지문 수보다 많으면 묶음을 풀어 범위 지문을 다 넣음 · "
                           "묶음은 모의고사 41~42·43~45번 같은 여러 문항 지문부터"),
+    ("2.0", "2026-11-30", "FINAL (A)(B) 두 글 묶음: 실제 운양고1 26-1 기말·26-2 중간처럼 범위 안 모의고사 두 글(주제가 비슷한 것)을 (A)(B)로 싣고 2문제 "
+                          "('(A)의 필자의 관점에서 (B)…' · '(A)와 (B)를 읽고 추론할 수 없는 것' · '윗글 (A)의 주제' 등) — 운양고 고1만, 회차마다 1곳(참고 기출에 더 있으면 최대 2곳) · "
+                          "이웃한 한 문제 칸 2개를 바꿔 문항 수·범위 지문 수는 그대로"),
 ]
 
 def qb_ver(r: Dict) -> str:
@@ -12455,6 +12458,26 @@ def final_full_types(sb, exam_id: str) -> Dict:
     except Exception:
         return {}
 
+def final_full_pairs(sb, exam_id: str) -> set:
+    """v2.0: 실제 기출에서 (A)(B) 두 글을 한 지문으로 실은 문항 번호 (지문이 '(A) …'로 시작하고 중간에 '(B) …'가 있음 — 요약문·빈칸의 (A)(B) 빈칸은 아님)"""
+    try:
+        e = (_gq_exams(_store_get(sb, GICHUL_FULL_FILE, {}) or {}) or {}).get(exam_id) or {}
+    except Exception:
+        return set()
+    out = set()
+    for q in e.get("questions", []):
+        psg = re.sub(r"<[^>]+>", " ", str(q.get("passage") or ""))
+        if re.match(r"\s*\(A\)\s+[A-Z]", psg) and re.search(r"\s\(B\)\s+[A-Z]", psg):
+            out.add(str(q.get("no", "")))
+    return out
+
+def final_mark_pair_slots(slots: List[Dict], pair_nos: set) -> List[Dict]:
+    """참고 기출의 (A)(B) 두 글 문항 칸에 표시 (회차마다 낼 (A)(B) 묶음 수를 셀 때 씀)"""
+    for s_ in slots:
+        if str(s_.get("no", "")) in (pair_nos or set()):
+            s_["pair"] = True
+    return slots
+
 def final_slots(ex: Dict, full_types: Dict = None) -> List[Dict]:
     """실제 기출 한 시험 → 문항 칸 목록 [{no, q_type, points, grp}] — 문항 수는 실제 기출 그대로
     유형을 모르는 '기타'는 전 문항 분석의 유형으로, 그래도 모르면 '아무 유형' 칸 · 서술형·논술형 번호의 '기타'는 조건 영작 칸
@@ -13137,7 +13160,7 @@ def final_fill_plan(slots: List[Dict], assign: List, labels: List[str], target_r
                         cnt[p] = cnt.get(p, 1) - 1
                     assign[i] = None
             have = []
-        lab = want[g[0]] or (_final_row_parts(have[0], base)[0] if have else None)
+        lab = want[g[0]] or slots[g[0]].get("pair_label") or (_final_row_parts(have[0], base)[0] if have else None)  # v2.0: (A)(B) 묶음 칸은 두 글 그대로
         if not lab:
             free = [l for l in labels if cnt.get(l, 0) == 0] or labels
             if not free:
@@ -13362,9 +13385,76 @@ def final_mark_special(plan: List[Dict], slots: List[Dict], assign: List, school
         need -= 1
     return plan
 
+# ---- v2.0 (A)(B) 두 글 묶음 (2026-11-30 선생님: 아이들이 '학교 시험 같다'고 한 이유) ----
+#   실제 운양고1: 26-1 기말 1~2번·19~20번, 26-2 중간 16~17번 — 범위 안 모의고사 두 글(주제가 비슷한 것)을 (A)(B)로 싣고 2문제
+#   (예: '(A)의 필자의 관점에서 (B)의 현상을 설명한 것' · '(A)와 (B)를 읽고 추론할 수 없는 것' · '윗글 (A)의 주제' · '윗글 (A), (B)를 읽고 분석한 내용')
+#   25년 이전 운양고·운양고 고2·제일고에는 없음 → 운양고 고1만, 회차마다 1곳 (참고 기출에 (A)(B)가 더 있으면 그만큼, 최대 2곳)
+#   한 문제 칸 2개(이웃한 칸)를 (A)(B) 묶음 하나로 → 문항 수·범위 지문 수는 그대로
+QB_FINAL_PAIR = {("운양고", "고1"): 1}
+FINAL_PAIR_MAX = 2
+FINAL_PAIR_COMBOS = [("추론 (추론 가능·불가)", "추론 (추론 가능·불가)"), ("내용 일치·불일치", "주제"), ("제목", "추론 (추론 가능·불가)")]
+_FINAL_STOP = set("that this with from have they their there which would about into than them when what were been more most such also some other these those "
+                  "only very just over many much your while where because being does could should even then make made each like will same people things".split())
+
+def final_topic_sim(a: str, b: str) -> float:
+    """두 글의 주제가 얼마나 비슷한지 (내용어 겹침 비율)"""
+    A = {w for w in re.findall(r"[a-z]{4,}", str(a).lower()) if w not in _FINAL_STOP}
+    B = {w for w in re.findall(r"[a-z]{4,}", str(b).lower()) if w not in _FINAL_STOP}
+    return len(A & B) / max(1, len(A | B))
+
+def final_mark_pair(plan: List[Dict], slots: List[Dict], assign: List, school: str, grade: str, rnd_no, by_label: Dict) -> List[Dict]:
+    """v2.0: 새 문제 계획 중 이웃한 한 문제 칸 2개를 (A)(B) 두 글 묶음으로 — 두 글은 주제가 가장 비슷한 모의고사 두 지문
+    (그 두 지문이 있던 칸과 지문을 맞바꿔 범위 지문은 그대로) · 칸 표시(grp·pair_label)도 묶음으로 바꿔 빈 칸 다시 만들기가 짝으로 채우게"""
+    base_n = QB_FINAL_PAIR.get((school, grade), 0)
+    if not base_n or not plan:
+        return plan
+    n_tmpl = sum(1 for s_ in slots if s_.get("pair")) // 2
+    have = len({(r.get("content") or {}).get("set_id") for r in (assign or []) if r is not None and QB_LINK_PAIR in str(r.get("passage_label", ""))})
+    have += len({x.get("set") for x in plan if QB_LINK_PAIR in str(x.get("label", ""))})
+    need = min(FINAL_PAIR_MAX, max(base_n, n_tmpl)) - have
+    try:
+        r0 = int(rnd_no or 1)
+    except (TypeError, ValueError):
+        r0 = 1
+    body = lambda l: str((final_passage_of(by_label, l) or {}).get("body_text") or "")
+    for k in range(max(0, need)):
+        gs = {g[0]: g for g in final_groups(slots)}
+        singles = [x for x in plan if not x.get("set") and not x.get("underline") and x["q_type"] not in QB_SPECIAL_TYPES and x["q_type"] not in QB_ESSAY_TYPES
+                   and len(gs.get(x["i"], [])) == 1 and not qb_link_parts(x["label"])[0]
+                   and (final_passage_of(by_label, x["label"]) or {}).get("source_type") != "textbook" and len(body(x["label"]).split()) >= 80]
+        by_i = {x["i"]: x for x in singles}
+        adj = [(by_i[i], by_i[i + 1]) for i in sorted(by_i) if i + 1 in by_i]
+        if not adj:
+            break
+        labs = list(dict.fromkeys(x["label"] for x in singles))
+        if len(labs) < 2:
+            break
+        la, lb = max(((a, b) for n, a in enumerate(labs) for b in labs[n + 1:]), key=lambda ab: final_topic_sim(body(ab[0]), body(ab[1])))
+        mid = len(slots) / 2
+        # 칸: 참고 기출에서 (A)(B)였던 칸 먼저, 그다음 두 글 유형(추론·일치·주제·제목·요지)에 가까운 칸, 시험지 가운데쯤
+        t1, t2 = max(adj, key=lambda tt: (sum(1 for t in tt if slots[t["i"]].get("pair")), sum(1 for t in tt if t["q_type"] in QB_PAIR_TYPES), -abs(tt[0]["i"] - mid)))
+
+        def swap_into(lab, target):
+            src = next(x for x in singles if x["label"] == lab)
+            if src is not target:
+                src["label"], target["label"] = target["label"], src["label"]
+
+        swap_into(la, t1)
+        swap_into(lb, t2)
+        la, lb = sorted([t1["label"], t2["label"]], key=lambda l: natural_sort_key({"label": l}))
+        lab = qb_link_label([la, lb], "pair")
+        combo = FINAL_PAIR_COMBOS[(r0 + k) % len(FINAL_PAIR_COMBOS)]
+        key = uuid.uuid4().hex[:12]
+        for no, (x, t) in enumerate(((t1, combo[0]), (t2, combo[1])), 1):
+            x.update(label=lab, q_type=t, set=key, set_no=no)
+        slots[t2["i"]]["grp"] = slots[t1["i"]]["grp"]
+        slots[t1["i"]]["pair_label"] = slots[t2["i"]]["pair_label"] = lab
+    return plan
+
 def final_mark_sent(plan: List[Dict], slots: List[Dict], assign: List, school: str, grade: str, rnd_no, by_label: Dict) -> List[Dict]:
     """v1.6: 새 문제 계획 중 어법 칸 일부를 '문장 전체 밑줄 + 있는 대로 고르기'로 (학교·학년 실제 기출 빈도만큼, 이미 들어간 문제만큼 빼고)
     묶음이 아닌 어법 칸 · 문장 5개 이상 지문 · 운양고는 조합형 칸 먼저, 제일고는 단일형 칸 먼저 (제일고는 문장 밑줄 '하나 고르기'가 더 흔해 한 칸만 바꿈)"""
+    plan = final_mark_pair(plan, slots, assign, school, grade, rnd_no, by_label)  # v2.0: (A)(B) 두 글 묶음 먼저 (운양고 고1)
     need = final_sent_need(school, grade, rnd_no) - sum(1 for r in (assign or []) if r is not None and final_is_sent_combo(r))
     if need <= 0 or not plan:
         return final_mark_special(plan, slots, assign, school, grade, rnd_no, by_label)  # v1.7: 특수 형식도 여기서
@@ -14154,7 +14244,7 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
                                              index=t_opts.index(t_pick) if t_pick in t_opts else 0)
         ex_t = gmap["exams"][t_id]
         full_types = final_full_types(sb, t_id) if any(q.get("q_type") not in QB_TYPES for q in ex_t.get("questions", [])) else {}
-        slots_t = final_slots(ex_t, full_types)
+        slots_t = final_mark_pair_slots(final_slots(ex_t, full_types), final_full_pairs(sb, t_id))  # v2.0: (A)(B) 두 글 문항 칸
         sel_g, tb_joins = final_join_textbook(sel, by_label)  # v1.8: 교과서 단락은 실제 시험처럼 이어 붙여 긴 지문으로
         lab_order0 = sorted(sel_g, key=lambda l: natural_sort_key({"label": l}))
         slots = final_structure(slots_t, len(sel_g))  # 고른 지문 수에 맞춘 한 지문 묶음 구조 (지문이 실제 기출 지문 수 이상이면 실제 기출 묶음 그대로)
