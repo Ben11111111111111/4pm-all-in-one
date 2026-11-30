@@ -5096,19 +5096,36 @@ create policy "qb delete" on public.question_bank for delete using (true);"""
 QB_TYPES = {
     "주제": "stem '다음 글의 주제로 가장 적절한 것은?'. choices는 영어 명사구 5개. 정답은 지문 핵심을 상위 개념어로 재진술.",
     "제목": "stem '다음 글의 제목으로 가장 적절한 것은?'. choices는 영어 제목 5개(콜론형·의문형 등 섞기).",
-    "요지·주장": "stem '다음 글의 요지로 가장 적절한 것은?' 또는 '필자가 주장하는 바로 가장 적절한 것은?'. 하·중은 한국어 선택지, 상·최상은 영어 재진술 선택지.",
-    "내용 일치·불일치": "stem '다음 글의 내용과 일치하는(일치하지 않는) 것은?'. 하·중은 한국어 선택지, 상·최상은 영어 재진술 선택지. 숫자·비교·원인/결과 함정 활용.",
+    "요지·주장": "stem '다음 글의 요지로 가장 적절한 것은?' 또는 '필자가 주장하는 바로 가장 적절한 것은?'. 하·중은 한국어 선택지, 상·최상은 영어 재진술 선택지. 한국어 선지에는 영어 단어·괄호 속 영어를 넣지 않는다(인명·고유명사만 예외).",
+    "내용 일치·불일치": "stem '다음 글의 내용과 일치하는(일치하지 않는) 것은?'. 하·중은 한국어 선택지, 상·최상은 영어 재진술 선택지. 숫자·비교·원인/결과 함정 활용. 한국어 선지에는 영어 단어·괄호 속 영어를 넣지 않는다(인명·고유명사만 예외). 선지는 내용 진술로만 쓰고 '글은 ~를 설명한다' 같은 글 구성 설명은 쓰지 않는다.",
     "<보기> 일치 조합형": "box에 ⓐ~ⓖ(최상은 ⓐ~ⓗ) 진술을 줄바꿈으로 나열. stem '다음 글의 내용과 일치하는 것만을 &lt;보기&gt;에서 있는 대로 고른 것은?'. choices는 'ⓐ, ⓒ, ⓔ' 같은 조합 5개.",
-    "빈칸": "passage의 핵심 표현 자리를 '__________'로 비우고 stem '다음 빈칸에 들어갈 말로 가장 적절한 것은?'. choices는 영어 어구 5개.",
+    "빈칸": "passage의 핵심 표현 자리를 '__________'로 비우고(실제 기출처럼 글의 주장·결론 문장이나 그것을 직접 받치는 핵심 비유·대조 자리 — 부연, 예시 속 수치·횟수·가격, 비유의 물리적 세부는 비우지 않는다) stem '다음 빈칸에 들어갈 말로 가장 적절한 것은?'. choices는 영어 어구 5개.",
     "순서": "given에 주어진 글(첫 부분), passage에 (A)(B)(C) 세 덩어리를 섞어 줄바꿈으로 구분(각 덩어리 앞에 (A) 등 표시). stem '주어진 글 다음에 이어질 글의 순서로 가장 적절한 것은?'. choices는 '(A) - (C) - (B)' 형식 5개.",
     "삽입": "given에 빼낸 문장, passage의 문장 사이에 ( ① )~( ⑤ ) 표시. stem '글의 흐름으로 보아, 주어진 문장이 들어가기에 가장 적절한 곳은?'. choices는 빈 문자열 5개.",
     "무관한 문장": "passage 중간 문장 다섯 개 앞에 ①~⑤를 붙이고 그중 하나는 흐름과 무관한 새 문장으로 바꿔 넣음. stem '다음 글에서 전체 흐름과 관계 없는 문장은?'. choices는 빈 문자열 5개.",
-    "요약문 (A)(B)": "box에 영어 요약문 한 문장(빈칸 (A), (B) 포함). stem '다음 글의 내용을 한 문장으로 요약하고자 한다. 빈칸 (A), (B)에 들어갈 말로 가장 적절한 것은?'. choices는 'word1 …… word2' 형식 5개.",
-    "어법 (조합형)": "passage에 ⓐ~ⓖ 밑줄 7개(<u>…</u> 앞에 ⓐ 등). 틀린 것 2~4개는 원문 형태를 실제로 틀린 형태로 바꿔 passage에 써 넣는다(예: 원문 is → passage에는 ⓐ <u>are</u>). 바꾸지 않은 밑줄은 원문 그대로라 옳은 것. stem '밑줄 친 ⓐ~ⓖ 중, 어법상 틀린 것만을 있는 대로 고른 것은?'(또는 옳은 것만). choices는 조합 5개.",
-    "어법 (단일)": "passage에 ①~⑤ 밑줄 5개, 그중 1개만 원문을 실제로 틀린 형태로 바꿔 써 넣는다(나머지 4개는 원문 그대로). stem '다음 글의 밑줄 친 부분 중, 어법상 틀린 것은?'. choices는 빈 문자열 5개.",
+    "요약문 (A)(B)": "box에 영어 요약문 한 문장(빈칸 (A), (B) 포함). 요약문은 지문 전체 논리(통념→반박, 원인→결과, 대조)를 한 문장으로 묶는다 — 한 문장·한 사례만 옮긴 요약은 쓰지 않고, (A)만으로는 2~3개까지만 좁혀지게(5개 모두 들어맞지 않게). stem '다음 글의 내용을 한 문장으로 요약하고자 한다. 빈칸 (A), (B)에 들어갈 말로 가장 적절한 것은?'. choices는 'word1 …… word2' 형식 5개.",
+    "어법 (조합형)": "passage에 ⓐ~ⓖ 밑줄 7개(<u>…</u> 앞에 ⓐ 등). 틀린 것 2~4개는 원문 형태를 실제로 틀린 형태로 바꿔 passage에 써 넣는다(예: 원문 is → passage에는 ⓐ <u>are</u>). 옳은 밑줄은 원문 그대로이거나 원문을 다른 옳은 형태로 바꾼 것(학교별 기준을 따름). [오류 검증] 틀리게 바꾼 밑줄마다 다른 품사·구조로 읽어도 틀린지 확인한다(that은 지시사·접속사·관계사로, -ing는 동명사·분사로, p.p.는 형용사로) — 어느 해석으로든 성립하면 다른 오류로 바꾼다. stem '밑줄 친 ⓐ~ⓖ 중, 어법상 틀린 것만을 있는 대로 고른 것은?'(또는 옳은 것만). choices는 조합 5개.",
+    "어법 (단일)": "passage에 ①~⑤ 밑줄 5개, 그중 1개만 원문을 실제로 틀린 형태로 바꿔 써 넣는다(나머지 4개는 옳은 형태 — 원문 그대로이거나 원문을 다른 옳은 형태로 바꾼 것, 학교별 기준을 따름). [오류 검증] 틀린 밑줄은 다른 품사·구조로 읽어도 틀려야 한다(that은 지시사·접속사·관계사로, -ing는 동명사·분사로, p.p.는 형용사로 읽어 보고, 어느 해석으로든 성립하면 다른 오류로 바꾼다 — 예: 'that audio content cannot be accessed'는 that을 지시사로 읽으면 옳은 문장이라 오류가 아니다). stem '다음 글의 밑줄 친 부분 중, 어법상 틀린 것은?'. choices는 빈 문자열 5개.",
     "낱말 (문맥상)": "passage에 ①~⑤ 밑줄 낱말 5개, 그중 하나를 문맥과 반대되는 낱말로 바꿈. stem '다음 글의 밑줄 친 부분 중, 문맥상 낱말의 쓰임이 적절하지 않은 것은?'. choices는 빈 문자열 5개.",
-    "함축 의미": "passage의 비유적 어구 하나에 밑줄. stem '밑줄 친 부분이 다음 글에서 의미하는 바로 가장 적절한 것은?'. choices는 영어 5개.",
+    "함축 의미": "passage의 비유적 어구 하나에 밑줄(대상은 비유·관용 표현, 추상 명사구, 앞 내용을 압축한 지시 문장, 핵심 주장을 압축한 어구 — 바로 앞뒤 문장이 그대로 풀어 쓴 문자 그대로의 어구는 고르지 않고, 밑줄 어구를 동의어로만 바꾼 말이 정답이 되지 않게 — 정답은 글 전체 맥락에서 그 어구가 뜻하는 바). stem은 실제 기출처럼 밑줄 친 영어 어구를 그대로 옮겨 '밑줄 친 (그 어구)이(가) 다음 글에서 의미하는 바로 가장 적절한 것은?'으로 쓴다"
+                 "(조사 이/가는 어구 끝소리에 맞춤 · '밑줄 친 부분이'라고 쓰지 않는다). choices는 영어 5개.",
     "추론 (추론 가능·불가)": "stem '다음 글을 읽고 추론할 수 있는(없는) 것은?' 또는 box에 짧은 상황 글(<보기>)을 새로 써 주고 stem '다음 글 필자의 관점에서 <보기>의 상황을 설명한 것으로 가장 적절한 것은?'. choices는 영어 문장 5개(하·중은 한국어 가능). 정답·오답 모두 지문에 그대로 쓰이지 않은 추론 문장으로 쓰고, 오답은 지문이 말하지 않은 비교·인과를 지어내거나 범위를 넓히거나 주체를 바꾼 것.",
+    # v1.7 (2026-11-30): 실제 기출의 특수 형식 — 운양고·제일고 12회씩 모두 회당 1~4문항 (FINAL 회차마다 넣음)
+    "지칭 (가리키는 대상)": "passage의 대명사·명사구 5곳 앞에 ⓐ~ⓔ를 붙이고 밑줄(ⓐ <u>he</u>). 그중 하나만 다른 인물·대상을 가리키게 고른다(같은 대명사가 서로 다른 대상을 가리키는 자리 — 원문을 그대로 쓰고 밑줄만 표시). "
+                         "stem '밑줄 친 ⓐ~ⓔ 중에서 가리키는 대상이 나머지 넷과 다른 것은?'. choices는 'ⓐ','ⓑ','ⓒ','ⓓ','ⓔ' 5개(이 순서 그대로, 기호 하나씩).",
+    "영영 풀이": "passage의 낱말 5개 앞에 ⓐ~ⓔ를 붙이고 밑줄(원문 그대로). choices는 'ⓐ : (그 낱말의 지문 속 뜻을 영어로 풀이)' 5개(ⓐ~ⓔ 순서 그대로), 그중 하나만 틀린 뜻풀이 — "
+                "철자가 비슷한 다른 낱말의 뜻(arise↔rise)·같은 낱말의 다른 뜻·다른 동사의 뜻(list↔trade). stem '밑줄 친 낱말의 영영 뜻풀이로 적절하지 않은 것은?'. 나머지 4개는 지문 문맥에 맞는 정확한 뜻풀이.",
+    "질문형 (답할 수 없는 질문)": "stem '윗글을 읽고 답할 수 없는 질문은?'. choices는 영어 의문문 5개(When/Where/Why/How long/What …). 4개는 지문 문장으로 답이 정해지고, 정답 1개는 "
+                              "① 소재는 같지만 글이 다루지 않은 질문 또는 ② 지문의 동사·주체·대상 하나를 바꿔 거짓 전제를 숨긴 질문(다른 대상의 기간·수치는 지문에 있어 답이 있어 보이게). passage는 원문 그대로.",
+    "네모 어법 (A)(B)(C)": "passage 세 곳을 '(A) [to fight / fighting]'처럼 네모 안 두 형태로 바꾼다(하나는 옳고 하나는 틀림 — 학생이 실제로 헷갈리는 어법 짝: 수일치·준동사·관계사·대명사 수·태). "
+                         "stem '(A), (B), (C)의 각 네모 안에서 어법에 맞는 표현으로 가장 적절한 것은?'. choices는 '(A)의 답 ····· (B)의 답 ····· (C)의 답' 형식 5개(예: 'fighting ····· one ····· with'), 정답 1개.",
+    "연결어 (A)(B)": "passage의 연결어(역접·인과·예시·첨가·대조) 두 곳을 '(A) __________', '(B) __________'로 비운다. stem '다음 빈칸 (A), (B)에 들어갈 말로 가장 적절한 것은?'. "
+                    "choices는 '(A) ····· (B)' 형식 5개(예: 'However ····· As a result'). 정답은 앞뒤 논리로만 정해지게, 오답 쌍은 한 칸만 맞는 것도 섞는다.",
+    "어법 (개수형)": "passage에 ⓐ~ⓗ 밑줄 8개(<u>…</u> 앞에 ⓐ 등, 지문 전체에 고르게). 그중 몇 개를 원문과 다른 실제로 틀린 형태로 바꿔 쓴다(옳은 밑줄은 원문 그대로이거나 다른 옳은 형태). "
+                  "stem '밑줄 친 ⓐ~ⓗ 중, 어법상 틀린 것의 개수는?'. choices는 '1개','2개','3개','4개','5개'(이 순서 그대로). "
+                  "[오류 검증] 틀린 밑줄은 다른 품사·구조로 읽어도 틀려야 한다.",
+    "심경 변화": "이야기·일화 글에서 'I'(또는 주인공)의 심경 변화를 묻는다. stem '다음 글에 드러난 I의 심경 변화로 가장 적절한 것은?'(주인공이 3인칭이면 그 이름). "
+               "choices는 영어 형용사 쌍 5개 'nervous → relieved' 형식, 정답은 글의 처음과 끝 감정. passage는 원문 그대로.",
     "서술형 (어법 수정)": "passage의 원문 2~3곳을 실제로 틀린 형태로 바꿔 써 넣고(밑줄 없이 또는 ⓐ~ⓗ 밑줄 중 일부), stem에 '찾아 바르게 고쳐 쓰시오' 조건. choices는 빈 배열, answer에 '틀린 표현 → 고친 표현'을 모두 적음.",
     "서술형 (조건 영작)": "box에 <조건>(사용할 단어·어형 변화·단어 수)을 줄바꿈으로. passage의 핵심 문장 한 곳을 빈칸 또는 우리말로 바꿈. choices는 빈 배열, answer에 모범 답안 영어 문장.",
 }
@@ -5182,6 +5199,14 @@ QB_EN_CHOICE_RULE = {
     ("제일고", "내용 일치·불일치"): "[선택지 언어 — 제일고 실제 기출(24~26년 46문항 중 한국어 선지 3개)] 하·중도 선택지 5개를 모두 영어 재진술 문장으로 쓴다"
                                  "(위의 '하·중은 한국어 선택지'와 학교별 DNA의 한국어 선지 언급보다 이 줄이 우선). 하·중은 고교 기본 어휘와 짧은 문장으로 쉽게 쓰고, "
                                  "난이도는 언어가 아니라 함정 구조로 조절한다.",
+    # v1.6 (2026-11-30 측정): 운양고 내용 일치 한국어 선지 고1 15%·고2 20% · 운양고1 요지 7% · 제일고 요지 고1 11%·고2 0% — 우리 문제는 99~100% 한국어였음
+    ("운양고", "내용 일치·불일치"): "[선택지 언어 — 운양고 실제 기출(24~26년 한국어 선지 고1 15%·고2 20%)] 하·중도 선택지 5개를 모두 영어 재진술 문장으로 쓴다"
+                                 "(위의 '하·중은 한국어 선택지'와 학교별 DNA의 한국어 선지 언급보다 이 줄이 우선). 하·중은 고교 기본 어휘와 짧은 문장으로 쉽게 쓰고, "
+                                 "난이도는 언어가 아니라 함정 구조로 조절한다.",
+    ("운양고", "요지·주장"): "[선택지 언어 — 운양고 실제 기출(24~26년 고1 요지 한국어 선지 7%)] 하·중도 선택지 5개를 모두 영어 문장으로 쓴다"
+                          "(위의 '하·중은 한국어 선택지'보다 이 줄이 우선). 하·중은 쉬운 어휘로, 난이도는 함정 구조로 조절한다.",
+    ("제일고", "요지·주장"): "[선택지 언어 — 제일고 실제 기출(24~26년 요지 한국어 선지 고1 11%·고2 0%)] 하·중도 선택지 5개를 모두 영어 문장으로 쓴다"
+                          "(위의 '하·중은 한국어 선택지'보다 이 줄이 우선). 하·중은 쉬운 어휘로, 난이도는 함정 구조로 조절한다.",
 }
 
 # ---- 문항별 출제 계획 (파이썬이 문항마다 무작위로 정해 프롬프트 뒤쪽에 붙임 · AI 호출 추가 없음, 공통 앞부분 캐시 그대로) ----
@@ -5266,6 +5291,78 @@ QB_HARD_SENT_RATE = {("운양고", "최상", "어법 (조합형)"): 1.0, ("운�
                      ("운양고", "최상", "어법 (단일)"): 0.6, ("운양고", "상", "어법 (단일)"): 0.4,
                      ("제일고", "최상", "어법 (조합형)"): 1.0, ("제일고", "최상", "어법 (단일)"): 0.6}
 QB_RIGHT_ONLY_RATE = {("운양고", "최상"): 1.0, ("운양고", "상"): 0.7, ("제일고", "최상"): 0.7}
+# v1.6 (2026-11-30 실제 기출 분석): '원문과 바뀐 곳 = 정답' 찍기 막기 — 실제 제일고는 정답이 아닌 밑줄도 동의어·다른 옳은 형태로 바꿈
+#   (원문 대비 자료가 있는 낱말 5/5·어법 5/5: afford→cover, go up→rise, kept→maintained, to find→finding) · 우리 문제는 낱말 9/10·어법 9/12가 정답 자리만 바뀌었음
+QB_DECOY_EDIT = {
+    ("제일고", "낱말 (문맥상)"): "[제일고 낱말 — 바뀐 곳 찾기 차단, 난이도와 관계없이] 정답이 아닌 밑줄 4개 중 2개 이상은 원문 단어를 같은 뜻의 다른 단어·구조로 바꿔 쓴다"
+                              "(예: afford→cover, go up→rise, kept→maintained, positive→not negative at all). 정답 낱말 옆의 단서가 되는 동의어는 지운다. "
+                              "explanation에 '바꿨지만 옳은 밑줄: 원문→바꾼 형태'를 한 줄 적는다.",
+    ("제일고", "어법 (단일)"): "[제일고 어법 — 바뀐 곳 찾기 차단, 난이도와 관계없이] 옳은 밑줄 1~2개는 원문을 다른 옳은 형태로 바꿔 쓴다(예: to find→finding, "
+                            "instead, to make sure→instead of making sure, 도치·강조·with+O+분사로 새로 쓰기). explanation에 '바꿨지만 옳은 밑줄: 원문→바꾼 형태'를 적는다.",
+    ("제일고", "어법 (조합형)"): "[제일고 어법 — 바뀐 곳 찾기 차단, 난이도와 관계없이] 옳은 밑줄 1~2개는 원문을 다른 옳은 형태로 바꿔 쓴다(예: to find→finding, "
+                              "instead, to make sure→instead of making sure, 도치·강조·with+O+분사로 새로 쓰기). explanation에 '바꿨지만 옳은 밑줄: 원문→바꾼 형태'를 적는다.",
+    # 운양고 실제(원문 대비 자료): 낱말 4/4가 정답 아닌 밑줄도 동의어로(tiny→slight, analyze→inspect, accept→admit, decline→reduction), 어법도 바꿨지만 옳은 곳(relates→is related, degrades it→breaks it down)
+    ("운양고", "낱말 (문맥상)"): "[운양고 낱말 — 바뀐 곳 찾기 차단, 난이도와 관계없이 · '원문 90% 이상'보다 우선] 정답이 아닌 밑줄 4개 중 2~4개를 원문 단어의 문맥상 맞는 동의어로 바꿔 쓴다"
+                              "(실제 예: tiny→slight, analyze→inspect, accept→admit, start→begin, accurate→meticulous, decline→reduction, diversify→vary). "
+                              "정답 자리는 반의어(collect→discard, prevent→permit)·반대 접두어(Unfortunately→Fortunately)·반대 연결사(Similarly→Conversely) 중에서 바꾼다. "
+                              "원문을 외운 학생이 '원문과 다른 단어 = 정답'으로 풀 수 없어야 한다. explanation에 '바꿨지만 옳은 밑줄: 원문→바꾼 형태'를 적는다.",
+    ("운양고", "어법 (단일)"): "[운양고 어법 — 바뀐 곳 찾기 차단, 난이도와 관계없이 · '원문 90% 이상'보다 우선] 옳은 밑줄 1~2곳은 원문 표현을 같은 뜻의 다른 올바른 형태로 바꿔 쓴다"
+                            "(실제 예: relates to → is related to, degrades it → breaks it down, far longer → much longer). 틀린 곳은 원문 한 단어만 바꾼다. explanation에 '원문과 다르지만 옳은 곳'을 따로 적는다.",
+    ("운양고", "어법 (조합형)"): "[운양고 어법 — 바뀐 곳 찾기 차단, 난이도와 관계없이 · '원문 90% 이상'보다 우선] 옳은 밑줄 1~2곳은 원문 표현을 같은 뜻의 다른 올바른 형태로 바꿔 쓴다"
+                              "(실제 예: relates to → is related to, degrades it → breaks it down, far longer → much longer, come flooding → come rushing vividly). 틀린 곳은 원문 한 단어만 바꾼다. "
+                              "explanation에 '원문과 다르지만 옳은 곳'을 따로 적는다.",
+}
+# v1.6: 어법 오류 형태 — 실제 두 학교 오류는 학생이 헷갈리는 짝으로만 (우리 문제 23%가 한눈에 보이는 비문이었음: it are, is plan, must being, every human beings, 주어 자리 itself)
+QB_GRAMMAR_ERROR_FORMS = ("틀린 형태(실제 기출 오류 목록): 틀린 곳은 학생이 실제로 헷갈리는 짝으로만 만든다 — which ↔ in which/where/that, what ↔ that, it ↔ them, its ↔ their, one ↔ ones, "
+                          "긴 주어·동명사 주어 뒤 is ↔ are, -ing ↔ p.p. ↔ to V, 자동사 수동(happen·emerge·come → be p.p.), 보어 자리 형용사 ↔ 부사, 병렬 동사, 도치 어순. "
+                          "한눈에 보이는 비문(it are, is + 동사원형, 조동사 + being, every + 복수명사, very + 비교급, 주어 자리 itself, feel + 부사)은 쓰지 않는다.")
+# v1.6: 문장 전체 밑줄 비율 (학교·학년, 24~26년 실제) — 운양고 조합형 76%가 문장 밑줄(고1 80%·고2 70%), 운양고2 단일은 거의 문장 · 제일고 고2는 문장 밑줄이 절반 이상
+QB_SENTENCE_RATE_GRADE = {("운양고", "고1"): {"어법 (조합형)": 0.8, "어법 (단일)": 0.5}, ("운양고", "고2"): {"어법 (조합형)": 0.7, "어법 (단일)": 0.7},
+                          ("제일고", "고1"): {"어법 (조합형)": 0.25, "어법 (단일)": 0.25}, ("제일고", "고2"): {"어법 (조합형)": 0.5, "어법 (단일)": 0.6}}
+# v1.6: 운양고 빈칸 정답 길이 (실제 38문항: 1단어 13% · 1~5단어 42% · 8~12단어 42%) — 우리 문제는 6~9단어만 나왔음 · 빈칸 자리는 마지막 두 문장 60%
+QB_BLANK_SHAPE = {"운양고": [("1단어(핵심 개념어 하나 — 오답 4개도 1단어)", 0.15), ("2~5단어", 0.30), ("6~9단어", 0.25), ("10~14단어(절)", 0.30)]}
+QB_BLANK_END_RATE = {"운양고": 0.6}
+# v1.6: 운양고 요약문 정답 쌍에 지문 단어 그대로 (실제 20문항 중 5문항) — 우리 문제는 0%라 '지문 단어 있는 쌍 = 오답' 요령이 통했음
+QB_SUMMARY_PASSAGE_WORD = {"운양고": 0.25}
+# v1.6: 보통 배점에도 '틀려 보이는 옳은 밑줄'을 넣는 학교 (제일고 실제: Seldom did …, It was … that + 삽입절, with the others all arriving, from which to begin) · 우리 문제는 옳은 문장이 단순했음
+QB_LOOKS_WRONG_LINE = {
+    "제일고": "틀려 보이는 옳은 밑줄(난이도와 관계없이): 옳은 밑줄 2개 이상에 부정어 도치(Seldom did …)·보어 도치·so too does …·It was … that + 삽입절·with + O + 분사·"
+             "from which to begin·provided that·삽입구 뒤 복수 동사·멀리 떨어진 병렬 같은, 원문대로 옳지만 학생 눈에 틀려 보이는 구조를 쓴다. 7~10단어짜리 단순 사실 문장은 밑줄 문장으로 쓰지 않는다.",
+}
+# v1.6: 문장 밑줄 발문의 학교 말투 — 제일고 고2 실제 8/9가 '틀린 부분이 있는 것'('밑줄 친 문장 중'은 0)
+QB_SENT_STEM_LINE = {
+    "제일고": "발문 말투(제일고 실제): 문장 밑줄은 '밑줄 친 ①~⑤(ⓐ~ⓔ) 중, 어법상 틀린 부분이 있는 것은?'(조합형이면 '…틀린 부분이 있는 것만을 있는 대로 고른 것은?', 옳은 것을 물으면 '어법상 맞는 문장을 고르시오.')로 쓴다 — '밑줄 친 문장 중'이라고 쓰지 않는다.",
+}
+# v1.6: 학교별 '중' 헷갈림 장치 비율 — 제일고는 보통 배점(3.4~4.4점) 문항에도 상 수준 장치가 들어가 우리 '중'이 실제보다 쉬웠음 (그 밖에는 QB_FEEL_RATE)
+QB_FEEL_RATE_SCHOOL = {"제일고": {"중": 0.5}}
+# v1.7: 특수 형식의 정답 번호 (①~⑤ 고르게 — AI에 맡기면 ③에 몰림)
+QB_SPECIAL_POS_LINE = {
+    "지칭 (가리키는 대상)": "정답 번호: {n} — ⓐ~ⓔ 중 {s}만 다른 대상을 가리키게 만든다(choices는 'ⓐ'~'ⓔ' 순서 그대로)",
+    "영영 풀이": "정답 번호: {n} — {s}의 뜻풀이만 틀리게 만든다(choices는 ⓐ~ⓔ 순서 그대로)",
+    "질문형 (답할 수 없는 질문)": "정답 번호: {n} (choices에서 답할 수 없는 질문을 {k}번째에 둔다)",
+    "네모 어법 (A)(B)(C)": "정답 번호: {n} (choices에서 정답 짝을 {k}번째에 둔다)",
+    "연결어 (A)(B)": "정답 번호: {n} (choices에서 정답 짝을 {k}번째에 둔다)",
+    "어법 (개수형)": "정답 번호: {n} — 틀린 밑줄을 정확히 {k}개 만든다(choices '1개'~'5개' 순서 그대로)",
+    "심경 변화": "정답 번호: {n} (choices에서 정답을 {k}번째에 둔다)",
+}
+# v1.7: 어법 개수형도 조합형과 같은 '바뀐 곳 찾기 차단'·'틀려 보이는 옳은 밑줄' 규칙을 받음
+for _sc in ("운양고", "제일고"):
+    if (_sc, "어법 (조합형)") in QB_DECOY_EDIT:
+        QB_DECOY_EDIT[(_sc, "어법 (개수형)")] = QB_DECOY_EDIT[(_sc, "어법 (조합형)")]
+# v1.6 (2026-11-30 측정, 24~26년 실제 기출 어법 문항): '옳은 것'으로 묻는 비율 — 운양고 고1 19문항 중 63% · 고2 27문항 중 33% · 제일고 고1 24문항 중 33% · 고2 21문항 중 29%
+#   (그동안 '중'은 늘 '틀린 것'으로만 나와 우리 FINAL 어법은 '옳은 것'이 0%였음) · 없는 학교·학년은 0.3
+QB_GRAMMAR_RIGHT_RATE = {("운양고", "고1"): 0.6, ("운양고", "고2"): 0.33, ("제일고", "고1"): 0.33, ("제일고", "고2"): 0.3}
+QB_RIGHT_DIR_LINE = {
+    "어법 (조합형)": "묻는 방향(실제 기출 비율): stem은 '밑줄 친 ⓐ~(마지막 기호) 중, 어법상 옳은 것만을 있는 대로 고른 것은?'으로 묻는다 — 정답은 옳은 밑줄들의 조합이고, "
+                    "옳은 밑줄 중 1~2개는 원문 그대로인데 학생 눈에는 틀려 보이는 구조로 고른다.",
+    "어법 (단일)": "묻는 방향(실제 기출 비율): stem은 '다음 글의 밑줄 친 부분 중, 어법상 옳은 것은?'으로 묻는다 — 밑줄 5개 중 4개를 원문과 다른 실제로 틀린 형태로 바꿔 쓰고 "
+                  "1개만 원문 그대로(정답) 둔다. 틀린 4개도 학생이 맞다고 착각할 만한 형태로.",
+}
+# v1.6: 어법 조합형 단어·구 밑줄 개수 — 실제 운양고 5~6개(ⓐ~ⓔ·ⓕ), 제일고 7~8개(ⓐ~ⓖ·ⓗ) (난이도별 QB_COMBO_N보다 우선 · 문장 밑줄은 따로 정함)
+QB_COMBO_N_SCHOOL = {"운양고": {"하": 5, "중": 5, "상": 6, "최상": 6}, "제일고": {"하": 6, "중": 7, "상": 7, "최상": 8}}
+# v1.6 FINAL: 회차마다 '문장 전체 밑줄 + 있는 대로 고르기' 어법 (몇 회차마다, 몇 개) — 학교·학년 실제 기출 빈도 (2026-11-30 선생님 확인)
+#   운양고 고1 14회 중 10회(보통 2개) · 고2 13회 중 7회(최근 7회 중 6회, 1~3개) · 제일고 고1 11회 중 6회(1~2개) · 고2 10회 중 3회(1개, 문장 밑줄 '하나 고르기'가 더 흔함)
+QB_FINAL_SENT_COMBO = {("운양고", "고1"): (1, 2), ("운양고", "고2"): (1, 2), ("제일고", "고1"): (2, 1), ("제일고", "고2"): (3, 1)}
 QB_SENT_GRAMMAR_RECIPE = ("밑줄 단위: 문장(고난도) — 밑줄은 5~6개(ⓐ~ⓔ 또는 ⓕ)로, 각 밑줄은 한 문장(또는 긴 절) 전체를 <u>…</u>로 감싼다(위 기준의 밑줄 개수보다 이 줄이 우선). "
                           "옳은 문장 중 1~2개는 원문 그대로인데 학생 눈에는 틀려 보이는 구조를 고른다(예: All you have to do is wait — is + 원형부정사, larger than that of Busan — 비교 대상 병렬, "
                           "The results of the study conducted by … show — 긴 수식어 뒤 복수 동사, is of great importance — of + 추상명사, 도치·강조, 가주어 it). "
@@ -5273,7 +5370,7 @@ QB_SENT_GRAMMAR_RECIPE = ("밑줄 단위: 문장(고난도) — 밑줄은 5~6개
                           "조합형이면 옳은 문장을 2~4개로 해서 개수로 답을 추측할 수 없게 한다. 기본 빈출(are/is, hold/holding)만으로 구성하지 않는다. 지문 문장 수보다 밑줄을 많이 긋지 않는다. explanation에 옳은 문장 중 틀려 보이는 것이 왜 맞는지도 적는다.")
 # 지문을 바꾸지 않는 유형은 AI가 지문을 다시 베껴 쓰지 않게 하고 프로그램이 원문을 넣음 (2026-11-04 측정: 이 유형들은 지문의 90~98%가 원문 그대로,
 #   출력 토큰의 40~54%가 지문 베끼기였음). 함축은 밑줄 어구, 운양고 빈칸은 비울 어구만 받아 프로그램이 표시
-QB_NOCOPY_TYPES = {"주제", "제목", "요지·주장", "내용 일치·불일치", "<보기> 일치 조합형", "요약문 (A)(B)", "함축 의미", "추론 (추론 가능·불가)"}
+QB_NOCOPY_TYPES = {"질문형 (답할 수 없는 질문)", "심경 변화", "주제", "제목", "요지·주장", "내용 일치·불일치", "<보기> 일치 조합형", "요약문 (A)(B)", "함축 의미", "추론 (추론 가능·불가)"}
 QB_NOCOPY_MARK = "지문 쓰기: passage에는 '원문' 두 글자만 쓴다"
 QB_POS_TYPES = {"어법 (단일)", "낱말 (문맥상)", "무관한 문장"}  # 지문 속 ①~⑤가 선택지인데 정답 자리를 고를 수 있는 유형
 # ---- '우리 학교 시험 같다'는 느낌을 주는 헷갈림 장치 (2026-11-05, 운양고 25년 2학기 중간 고1 100점 시험지에서 학생이 '어렵다'고 별표 친 문항 분석) ----
@@ -5416,10 +5513,10 @@ def qb_combo_design(n: int, A, pos: int, rnd, tries: int = 400):
     return None
 
 
-def qb_combo_plan_line(q_type: str, level: str, pl: List[str], text: str, pos: int, rnd) -> (str, int):
+def qb_combo_plan_line(q_type: str, level: str, pl: List[str], text: str, pos: int, rnd, school: str = "") -> (str, int):
     """조합형 문항 하나의 선택지 5개·정답 조합·발문 방향을 정해 출제 계획 한 줄로 → (줄, 정답 위치)"""
     grammar = q_type == "어법 (조합형)"
-    n = QB_COMBO_N.get(level, 7)
+    n = (QB_COMBO_N_SCHOOL.get(school, {}).get(level) if grammar else None) or QB_COMBO_N.get(level, 7)  # v1.6: 학교별 실제 밑줄 개수
     sent = any(str(x).startswith("밑줄 단위: 문장") for x in pl)
     hard_sent = any(str(x).startswith("밑줄 단위: 문장(고난도)") for x in pl)
     if grammar:
@@ -5563,7 +5660,7 @@ def _qb_grammar_counter(school: str) -> Dict[str, float]:
     return _QB_GRAMMAR_PICKS[school]
 
 def qb_question_plans(q_type: str, level: str, school: str, count: int, existing: List[Dict], underline: str = "mix", rnd=None,
-                      text: str = "") -> List[List[str]]:
+                      text: str = "", grade: str = "") -> List[List[str]]:
     """문항마다 다르게 낼 출제 장치를 무작위로 정함 → [[계획 문장, ...], ...] (문항 수만큼)"""
     rnd = rnd or random.Random()
     plans = [[] for _ in range(count)]
@@ -5593,8 +5690,11 @@ def qb_question_plans(q_type: str, level: str, school: str, count: int, existing
                 glob[c] = glob.get(c, 0) + 1
             pl.append("이 문항에 꼭 넣을 어법 개념(밑줄 포인트로, 틀린 곳이든 맞게 쓴 함정이든): " + ", ".join(pick)
                       + " — 나머지 밑줄도 이 개념들과 겹치지 않게 학교 기출 개념 목록에서 골고루 고른다(분사·관계사처럼 많이 나온 개념만 반복하지 않는다)")
-            base = QB_HARD_SENT_RATE.get((school, level, q_type), QB_SENTENCE_RATE.get(school, {}).get(q_type, 0.3))
-            rate = {"word": 0.0, "sentence": 1.0}.get(underline, base)
+            # v1.6: 묻는 방향(옳은/틀린)을 학교·학년 실제 기출 비율로 (그동안 '중'은 늘 '틀린 것')
+            right_dir = q_type in QB_RIGHT_DIR_LINE and rnd.random() < QB_GRAMMAR_RIGHT_RATE.get((school, grade), 0.3)
+            base = QB_HARD_SENT_RATE.get((school, level, q_type),
+                                         QB_SENTENCE_RATE_GRADE.get((school, grade), {}).get(q_type, QB_SENTENCE_RATE.get(school, {}).get(q_type, 0.3)))
+            rate = 0.0 if q_type == "어법 (개수형)" else {"word": 0.0, "sentence": 1.0}.get(underline, base)  # v1.7: 개수형은 단어·구 밑줄 8개
             if rnd.random() < rate:
                 if q_type != "서술형 (어법 수정)" and hard and (school, level, q_type) in QB_HARD_SENT_RATE:
                     # 실제 운양고 고난도 방식: 문장 전체 밑줄 + '옳은 것만' + 원문이라 틀려 보이는 옳은 문장
@@ -5607,6 +5707,28 @@ def qb_question_plans(q_type: str, level: str, school: str, count: int, existing
                               "stem은 '밑줄 친 문장 중, 어법상 틀린(옳은) 것은?' 또는 조합형이면 '밑줄 친 ⓐ~ⓖ 중 어법상 옳은(틀린) 문장만을 있는 대로 고른 것은?'. 지문 문장 수보다 밑줄을 많이 긋지 않는다.")
             else:
                 pl.append("밑줄 단위: 단어·구 — 각 밑줄은 판단할 단어나 짧은 구.")
+            if right_dir and not any("옳은 것만을" in str(x) for x in pl):
+                pl.append(QB_RIGHT_DIR_LINE[q_type])
+            if q_type in ("어법 (조합형)", "어법 (단일)", "어법 (개수형)"):
+                pl.append(QB_GRAMMAR_ERROR_FORMS)
+                if school in QB_LOOKS_WRONG_LINE and q_type != "어법 (개수형)" or (school in QB_LOOKS_WRONG_LINE and q_type == "어법 (개수형)"):
+                    pl.append(QB_LOOKS_WRONG_LINE[school])
+                if school in QB_SENT_STEM_LINE and any(str(x).startswith("밑줄 단위: 문장") for x in pl):
+                    pl.append(QB_SENT_STEM_LINE[school])
+    # v1.6: 빈칸 정답 길이·자리 (학교 실제 비율)
+    if q_type == "빈칸" and school in QB_BLANK_SHAPE:
+        shapes = QB_BLANK_SHAPE[school]
+        for pl in plans:
+            pick = rnd.choices([x for x, _ in shapes], weights=[w for _, w in shapes])[0]
+            pl.append(f"빈칸 정답 길이(실제 기출 비율로 정함): {pick} — 오답 4개도 비슷한 길이로 (이 줄이 [선택지 길이]의 단어 수 기준보다 우선)")
+            if rnd.random() < QB_BLANK_END_RATE.get(school, 0):
+                pl.append("빈칸 자리: 글의 마지막 두 문장(결론·재진술) 안의 핵심 표현")
+    # v1.6: 요약문 정답 쌍에 지문 단어 (학교 실제 비율)
+    if q_type == "요약문 (A)(B)" and school in QB_SUMMARY_PASSAGE_WORD:
+        for pl in plans:
+            if rnd.random() < QB_SUMMARY_PASSAGE_WORD[school]:
+                pl.append("요약문 정답의 지문 단어(실제 기출 비율): 이번 문항은 정답 쌍의 한 칸을 지문 단어 그대로 쓴다. 이때 오답 쌍 하나도 한 칸에 지문 단어를 쓰고 다른 칸을 틀리게 해서 "
+                          "'지문 단어가 있으면 오답(정답)' 요령이 통하지 않게 한다 (이 줄이 요약문 단어 기준보다 우선)")
     # 상·최상 순서·삽입·빈칸은 학교와 관계없이 '암기 무력화' (2026-11-05 선생님 지시: 학생은 원문을 외우고 옴 → 원문 그대로면 상 이상 불가)
     if q_type == "순서" and hard:
         for pl in plans:
@@ -5633,7 +5755,7 @@ def qb_question_plans(q_type: str, level: str, school: str, count: int, existing
     grp = QB_FEEL_DEVICES.get(QB_FEEL_GROUP.get(q_type, ""))
     if grp and level in ("상", "최상", "중"):
         for pl in plans:
-            if rnd.random() < QB_FEEL_RATE.get(level, 0):
+            if rnd.random() < QB_FEEL_RATE_SCHOOL.get(school, {}).get(level, QB_FEEL_RATE.get(level, 0)):
                 pl.append(rnd.choice(grp))
                 pl.append(QB_FEEL_EXPLAIN)
     # 정답 번호와 함정 배치 (2026-11-04 측정: 실제 기출은 정답이 ①~⑤에 고르게, 원문 단어를 쓴 가장 그럴듯한 오답이 정답보다 앞 번호인 경우가 운양고 62%·제일고 50%.
@@ -5643,10 +5765,17 @@ def qb_question_plans(q_type: str, level: str, school: str, count: int, existing
         used = []
         for pl in plans:
             free = [p for p in range(5) if p not in used] or list(range(5))
-            line, pos = qb_combo_plan_line(q_type, level, pl, text, rnd.choice(free), rnd)
+            line, pos = qb_combo_plan_line(q_type, level, pl, text, rnd.choice(free), rnd, school=school)
             if line:
                 used.append(pos)
                 pl.append(line)
+    elif q_type in QB_SPECIAL_POS_LINE:  # v1.7 특수 형식: 정답 번호를 ①~⑤ 고르게
+        used = []
+        for pl in plans:
+            free = [p for p in range(5) if p not in used] or list(range(5))
+            pos = rnd.choice(free)
+            used.append(pos)
+            pl.append(QB_SPECIAL_POS_LINE[q_type].format(n=CIRCLED[pos], k=pos + 1, s="ⓐⓑⓒⓓⓔ"[pos]))
     elif q_type in QB_CHOICE_TYPES or q_type in QB_POS_TYPES:
         trap_rate = QB_TRAP_RATE.get(level, 0.5)
         used = []
@@ -5709,7 +5838,7 @@ def qb_question_plans(q_type: str, level: str, school: str, count: int, existing
     return plans
 
 # <보기>·ⓐ~ⓗ 조합형이 아닌 객관식 유형 (선택지 5개가 각각 한 문장)
-QB_ONE_CHOICE_TYPES = {"주제", "제목", "요지·주장", "내용 일치·불일치", "빈칸", "함축 의미", "추론 (추론 가능·불가)"}
+QB_ONE_CHOICE_TYPES = {"주제", "제목", "요지·주장", "내용 일치·불일치", "빈칸", "함축 의미", "추론 (추론 가능·불가)", "질문형 (답할 수 없는 질문)", "심경 변화"}
 QB_ONE_CHOICE_RULE = "형식: 선택지 5개가 각각 완결된 한 문장(또는 어구)인 일반 객관식. box는 비우고 <보기>·ⓐ~ⓗ 진술이나 'ⓐ, ⓒ' 같은 조합 선택지는 쓰지 않는다(조합형은 '<보기> 일치 조합형' 유형에서만)."
 _QB_COMBO_RE = re.compile(r"^\s*([ⓐ-ⓩ](?:(?:\s*(?:,|and|및|와|과)\s*)+[ⓐ-ⓩ])*)(.*)$", re.S)
 
@@ -5766,7 +5895,7 @@ def qb_fill_passage(q: Dict, q_type: str, text: str, plan: List[str]) -> bool:
 
 # 어법 조합형은 난이도마다 밑줄 개수·틀린 개수·묻는 방향을 따로 정함 (최상은 실제 내신처럼 '있는 대로 고른 것')
 # 실제 운양고(29회)·제일고(25회) 기출 어법 선택지 전수 정리(PQRS영쌤 '어법·어휘 출제 총정리')에서 뽑은 개념별 빈도와 함정 패턴
-QB_GRAMMAR_TYPES = {"어법 (조합형)", "어법 (단일)", "서술형 (어법 수정)", "서술형 (조건 영작)"}
+QB_GRAMMAR_TYPES = {"어법 (조합형)", "어법 (단일)", "어법 (개수형)", "서술형 (어법 수정)", "서술형 (조건 영작)"}
 QB_GRAMMAR_DNA = {
     "운양고": """- 형식: 'ⓐ~ⓕ(ⓖ) 중 어법상 틀린/옳은 것만 모두 고르기'가 대부분(단어·구 밑줄과 문장 단위 밑줄 모두), 다음으로 ①~⑤ 단일, (A)(B)(C) 네모 어법. 서술형은 '틀린 두 곳 찾아 고치기'·<보기> 배열 영작.
 - 개념 빈도(524개 선택지): 수일치 66 > 분사·분사구문 58 > 관계대명사 48 > 능동/수동 44 > 5형식 목적격보어 37 > 동명사 34 > 명사절·동격 that 30 > 병렬 29 > 시제·가정법·조동사 26 > 형용사/부사·2형식 보어 23 > 관계부사 vs 관계대명사 21 > 도치·강조 17 > 대명사 지칭 16 > 가주어·가목적어 13 > 비교 10 > to부정사 9 > 한정사 9 > 접속사 vs 전치사 7 > 복합관계사 6.""",
@@ -5848,7 +5977,10 @@ def qb_norm_answer(a: str) -> str:
     if m:
         return m.group(0)
     m = re.search(r"(?<!\d)([1-5])(?!\d)", s)  # '3번'도 읽음 (\b는 한글 앞에서 끊기지 않아 '3번'을 못 읽었음)
-    return CIRCLED[int(m.group(1)) - 1] if m else ""
+    if m:
+        return CIRCLED[int(m.group(1)) - 1]
+    m = re.search(r"[ⓐⓑⓒⓓⓔ]", s)  # v1.7: 지칭·영영 풀이처럼 선택지가 ⓐ~ⓔ인 문항의 답 'ⓒ' → ③
+    return CIRCLED["ⓐⓑⓒⓓⓔ".index(m.group(0))] if m else ""
 
 # 순서 유형 선택지는 수능과 같은 고정 배열 ((A)로 시작하는 선지는 ① 하나, (A)-(B)-(C)는 없음)
 QB_ORDER_CANON = ["ACB", "BAC", "BCA", "CAB", "CBA"]
@@ -6451,7 +6583,7 @@ def qb_school_pack_load(sb, dna: Dict = None) -> Dict:
 
 # ---- 출제 규칙 버전 (2026-11-10): 학교 스타일을 담는 규칙을 바꿀 때마다 올리고, 만든 문제에 그때 버전을 남김 ----
 #   버전 기록이 없는 예전 문제는 v1.0으로 봄 (저장된 문제를 고치지 않고 읽을 때만 판단). 실제 기출은 버전 없음
-QB_RULES_VERSION = "1.5"
+QB_RULES_VERSION = "1.9"
 QB_RULES_HISTORY = [
     ("1.0", "~2026-11-09", "학교 스타일·지문 변형 비율·어법 출제 빈도·헷갈림 장치·난이도 판정 (선지 길이 기준 없음)"),
     ("1.1", "2026-11-10", "학년 반영 · 학교·학년·유형별 선지 길이(24~26년 실제 기출 30개 측정) · 상·최상 선지 어휘 기준"),
@@ -6463,6 +6595,19 @@ QB_RULES_HISTORY = [
                           "그 지문으로 정답 검증 · 짝 발문은 '윗글의 ~'"),
     ("1.5", "2026-11-28", "내용 일치·<보기> 일치 조합형·추론의 단독 문제 발문을 실제 기출처럼 '다음 글의 ~'로 (지문이 발문 아래에 실리는데 '윗글'로 만들던 것 — "
                           "두 학교 기출 200문항 중 '다음 글' 147 · '윗글' 30) · 묶음 문제는 그대로 '윗글의 ~' · 시험지에 찍을 때도 지문 자리에 맞춤"),
+    ("1.6", "2026-11-30", "실제 기출 세부 반영(24~26년 측정): 어법 '옳은 것' 방향을 학교·학년 비율로(운양고1 60%·나머지 약 30%, 그동안 중은 늘 '틀린 것') · "
+                          "조합형 밑줄 수 운양고 5~6개·제일고 7~8개 · FINAL 회차마다 문장 전체 밑줄 '있는 대로' 어법(운양고 2개, 제일고1 2회차마다·제일고2 3회차마다 1개) · "
+                          "FINAL 지문 묶음을 실제 기출 지문 수만큼 남김 · 앞 회차에 덜 나온 지문 먼저 · 함축 발문에 밑줄 어구 인용 · 운양고 내용 일치·요지와 제일고 요지 하·중도 영어 선지 · "
+                          "낱말·어법 '원문과 바뀐 곳 = 정답' 차단(정답 아닌 밑줄도 동의어·다른 옳은 형태로) · 어법 오류는 실제로 헷갈리는 짝으로만 · 오류 검증(다른 해석으로도 틀린지) · "
+                          "정답 검증은 원문과의 차이가 아니라 문장 자체로 · 문장 밑줄 비율 학교·학년별 · 제일고 틀려 보이는 옳은 밑줄·'틀린 부분이 있는 것' 발문 · "
+                          "빈칸은 주장·결론 자리(운양고 정답 길이 1단어~절로 섞기) · 요약문은 글 전체 논리(운양고 25%는 정답에 지문 단어) · "
+                          "FINAL 난이도는 어려운 유형·높은 배점 칸부터 · FINAL은 이 학교 실제 기출에 나온 지문·유형을 피함"),
+    ("1.7", "2026-11-30", "실제 기출의 특수 형식 7가지 추가(지칭·영영 풀이·답할 수 없는 질문·네모 어법·연결어 (A)(B)·어법 개수형·심경 변화) · "
+                          "FINAL 회차마다 학교 실제 빈도만큼(운양고 3문항·제일고 2문항, 지문에 맞는 형식만) — 실제 시험은 12회 모두 회당 약 3문항, 우리 FINAL은 0문항이었음"),
+    ("1.8", "2026-11-30", "FINAL을 실제 시험지 구성 그대로: 같은 학기·같은 시험(예: 2학기 기말) 기출을 기본 틀로 · 교과서 단락을 같은 단원에서 이어지는 것끼리 이어 붙여 220~420단어 지문으로(운양고1 25-2 기말 = 4-1~4-2·4-3~4-5) · 지문이 실제 기출 지문 수 이상이면 실제 기출 묶음(예: 교과서 지문에 3문항) 그대로 · 묶음은 교과서 지문 먼저, 교과서는 늘 넣고 모의고사는 앞 회차에 덜 나온 지문부터 · 문항 순서를 실제 기출 번호 순서대로(지문 출처 번호순이 아님)"),
+    ("1.9", "2026-11-30", "FINAL 회차마다 다른 실제 기출을 틀로(같은 학기·같은 시험 먼저, 그다음 최근 시험 · '객관식만'이면 서술형 없던 기출만) · "
+                          "교과서는 이번 학기 중간처럼 한 지문 한 문제(짧은 단락만 이어 붙여 150~320단어) · 지문이 실제 기출 지문 수보다 많으면 묶음을 풀어 범위 지문을 다 넣음 · "
+                          "묶음은 모의고사 41~42·43~45번 같은 여러 문항 지문부터"),
 ]
 
 def qb_ver(r: Dict) -> str:
@@ -6510,7 +6655,7 @@ def qb_build_prompt(label: str, text: str, q_type: str, level: str, school: str,
                   "- 이 문제는 그 지문을 읽고 풀리게 만든다. 정답·오답 근거는 표시·틀린 표현이 없는 문장에서 잡고, 표시된 곳의 낱말·어법·빈칸 내용에 기대지 않는다.\n"
                   "- stem은 '윗글의 ~'처럼 위 지문을 가리킨다. passage에는 '원문'이라고만 써도 된다(프로그램이 [함께 실리는 지문]으로 바꿈).\n"
                   f"[함께 실리는 지문]\n{set_passage}\n")
-    plans = qb_question_plans(q_type, level, school, count, existing or [], underline, text=text)
+    plans = qb_question_plans(q_type, level, school, count, existing or [], underline, text=text, grade=grade or qb_passage_grade(label))
     yt = qb_yt_applicable(yt_points, q_type, bool(unit_other)) if level != "하" else []
     if qb_yt_plans(plans, yt, yt_focus) and unit_other and any("영쌤 출제 포인트" in x and p.get("tb") and str(p["text"]).strip() in x
                                                              for pl in plans for x in pl for p in yt):
@@ -6544,6 +6689,7 @@ def qb_build_prompt(label: str, text: str, q_type: str, level: str, school: str,
         len_rule = qb_choice_len_rule(school, grade, q_type, level) if q_type in QB_CHOICE_TYPES else ""
         school_block = ""
     lang_rule = ("\n" + QB_EN_CHOICE_RULE[(school, q_type)]) if (school, q_type) in QB_EN_CHOICE_RULE and level in ("하", "중") else ""
+    lang_rule += ("\n" + QB_DECOY_EDIT[(school, q_type)]) if (school, q_type) in QB_DECOY_EDIT else ""  # v1.6: 바뀐 곳 찾기 차단
     task = f"""[이번 출제] {school}{(" " + grade) if grade else ""} 스타일 · [{q_type}] 유형 · 난이도 [{level}] · {count}문항
 
 [{school} 출제 스타일]
@@ -6650,6 +6796,9 @@ def qb_verify(gclient, model: str, text: str, questions: List[Dict], logs: List[
                       + f"[지문]\n{q['passage']}\n" + (f"[박스]\n{q['box']}\n" if q.get("box") else "") + f"[선택지]\n{ch}")
     prompt = ("아래 영어 객관식 문제들을 각 지문을 근거로 직접 풀어라. 원래 글(참고용 원문)과 비교해 판단해도 된다. "
               "단, 문제의 지문·덩어리가 원문과 다르게 재진술·재구성되어 있으면 원문 순서·표현이 아니라 문제에 실린 글을 기준으로 푼다. "
+              "어법·낱말 문제는 원문과 달라진 곳을 정답으로 고르지 말고, 밑줄 하나하나를 문제에 실린 글만 보고 어법상(문맥상) 직접 판단한다 — "
+              "원문과 달라도 옳은 형태면 틀린 것이 아니다(that을 지시사로, -ing를 분사로 읽는 등 다른 해석도 따져 본다). "
+              "그렇게 풀어 정답이 없거나 둘 이상이면 answer에 '없음'이라고 쓴다. "
               "각 문제 번호(index)와 정답(①~⑤ 중 하나)만 반환하라.\n\n[참고용 원문]\n" + text + "\n\n" + "\n\n".join(blocks))
     judge = level in ("상", "최상")
     if judge:
@@ -7146,7 +7295,7 @@ def enqueue_qbank(passages: List[Dict], q_types: List[str], levels: List[str], s
                                  "passage_label": p["label"], "exam_key": p.get("exam_key", ""), "number": str(p.get("number", "")),
                                  "text_key": _job_text_key(job, p.get("body_text", "")), "q_type": t, "difficulty": lv, "school": school,
                                  "count": cnt, "verify": verify, "state": "pending", "error": "",
-                                 "light": bool(light_easy and lv in ("하", "중")), "underline": underline, "batch": bool(batch) and not is_set,
+                                 "light": bool(light_easy and lv in ("하", "중")), "underline": ex.get("underline") or underline, "batch": bool(batch) and not is_set,
                                  "yt_focus": bool(yt_focus), "unit_key": (_job_text_key(job, uo) if (uo := unit_for(p, t)) else ""),
                                  "grade": grade or qb_passage_grade(p), **({"final_tag": tag} if tag else {})})
             added["n"] += 1
@@ -12263,11 +12412,29 @@ def _final_exam_key(ex: Dict):
     m = re.search(r"(\d{2})\s*년.*?(\d)\s*학기.*?(중간|기말)", str(ex.get("exam_name", "")))
     return (int(m.group(1)), int(m.group(2)), 1 if m.group(3) == "기말" else 0) if m else (0, 0, 0)
 
-def final_templates(gmap: Dict, school: str, grade: str) -> List:
-    """그 학교·학년 실제 기출 (최신 시험 먼저, 문항이 너무 적게 분석된 시험은 뺌)"""
+def final_templates(gmap: Dict, school: str, grade: str, series: str = "") -> List:
+    """그 학교·학년 실제 기출 (최신 시험 먼저, 문항이 너무 적게 분석된 시험은 뺌)
+    v1.8: 시험 이름(예: '26년 2학기 기말')과 같은 학기·같은 시험(2학기 기말)의 기출을 맨 앞에 — 같은 단원·같은 달 모의고사를 범위로 한 지난해 같은 시험이
+    실제 구성에 가장 가까움 (예: 운양고1 26-2 기말 ↔ 25-2 기말: 교과서 4-1~4-2·4-3~4-5를 이어 붙여 3문항씩 + 모의고사 18문항)"""
     exs = [(eid, ex) for eid, ex in (gmap.get("exams") or {}).items()
            if ex.get("school") == school and ex.get("grade") == grade and len(ex.get("questions", [])) >= 15]
-    return sorted(exs, key=lambda x: _final_exam_key(x[1]), reverse=True)
+    m = re.search(r"(\d)\s*학기.*?(중간|기말)", str(series or ""))
+    same = (lambda ex: _final_exam_key(ex)[1:] == (int(m.group(1)), 1 if m.group(2) == "기말" else 0)) if m else (lambda ex: False)
+    return sorted(exs, key=lambda x: (same(x[1]), _final_exam_key(x[1])), reverse=True)
+
+def final_has_essay(ex: Dict) -> bool:
+    return any(s["q_type"] in QB_ESSAY_TYPES for s in final_slots(ex))
+
+def final_rotate_template(tmpls: List, rounds: List[Dict], mc_only: bool = False) -> str:
+    """v1.9 (2026-11-30 선생님): 회차마다 다른 실제 기출을 틀로 — 같은 학기·같은 시험 기출 먼저, 그다음 최근 시험 순(중간·기말 섞어)
+    앞 회차에 쓴 틀은 뒤로 · mc_only: 논·서술형이 없는 이번 시험이면 서술형 칸이 없는 기출만"""
+    ok = [(e, x) for e, x in tmpls if not (mc_only and final_has_essay(x))] or list(tmpls)
+    # 같은 학기·같은 시험 중 가장 최근 하나를 맨 앞에, 나머지는 최근 시험 순 (같은 학기·같은 시험 옛 기출이 2회차에 오지 않게)
+    cands = [e for e, _ in ok[:1]] + [e for e, _ in sorted(ok[1:], key=lambda t: _final_exam_key(t[1]), reverse=True)]
+    used = {}
+    for r in rounds or []:
+        used[r.get("template")] = used.get(r.get("template"), 0) + 1
+    return min(cands, key=lambda e: (used.get(e, 0), cands.index(e))) if cands else ""
 
 FINAL_ANY = "아무 유형"  # 실제 기출에서 유형을 알 수 없는 문항('기타') 칸 — 선택형 아무 유형 문제로 채움
 FINAL_ANY_GEN = ["빈칸", "내용 일치·불일치", "낱말 (문맥상)", "어법 (단일)", "제목", "주제", "요지·주장", "함축 의미"]  # 그런 칸을 새로 만들 때 돌려 쓰는 유형
@@ -12325,6 +12492,78 @@ FINAL_SET_PLAIN = ["주제", "제목", "요지·주장", "내용 일치·불일�
 # 실제 기출에서 모의고사 18·19(목적·심경)·25(도표)·27·28(안내문)·43~45(장문 이야기)는 거의 안 나왔고 26(인물)은 가끔 → 시험에 나올 가능성을 낮게
 FINAL_RARE_NO = {"18": 0.3, "19": 0.3, "25": 0.2, "26": 0.5, "27": 0.2, "28": 0.2, "43~45": 0.3, "43": 0.3, "44": 0.3, "45": 0.3}
 
+# ---- v1.8 교과서 단락 이어 붙이기 (2026-11-30 선생님: "실제 시험지대로") ----
+#   실제 운양고1 25-2 중간·기말: 교과서 소단락을 이어 붙인 긴 지문(286~388단어) 2개에 3문항씩 (25-2 기말 4~6번 = 4-1~4-2, 8~10번 = 4-3~4-5)
+#   실제 제일고도 짧은 소단락은 이어 붙여 냄 (고1 지문 120단어 미만 5%뿐) → FINAL은 고른 교과서 단락을 같은 단원에서 이어지는 것끼리 이어 붙인 지문으로 냄
+#   (예전 FINAL은 4-2·4-3·4-4처럼 짧은 단락 하나에 2문제 묶음을 만들고, 그 대신 모의고사 지문이 빠졌음)
+# v1.9 (2026-11-30 선생님: 교과서는 '이번 학기 중간처럼'): 실제 운양고1 26-2 중간은 교과서 단락을 하나씩(96~135단어) 한 문제씩 냄
+#   → 짧은 단락만 이웃과 이어 붙여 한 문제 지문 길이(150~320단어, 200단어 근처)로 — 운양고1 4과 = 4-1+4-2 · 4-3 · 4-4+4-5
+FINAL_TB_TARGET, FINAL_TB_MIN, FINAL_TB_MAX = 200, 150, 320
+
+def final_tb_chunks(words: List[int]) -> List[List[int]]:
+    """이어지는 교과서 단락의 단어 수 → 이어 붙일 묶음 [[단락 번호 …] …] (묶음마다 220~420단어, 330단어에 가까울수록 좋게)"""
+    n = len(words)
+    best, prev = [0.0] + [float("inf")] * n, [0] * (n + 1)
+    for j in range(1, n + 1):
+        for i in range(j - 1, -1, -1):
+            w = sum(words[i:j])
+            if w > FINAL_TB_MAX and j - i > 1:
+                break
+            pen = (w - FINAL_TB_TARGET) ** 2 + (40000 if w < FINAL_TB_MIN else 0)
+            if best[i] + pen < best[j]:
+                best[j], prev[j] = best[i] + pen, i
+    out, j = [], n
+    while j > 0:
+        out.append(list(range(prev[j], j)))
+        j = prev[j]
+    return out[::-1]
+
+def final_join_textbook(labels: List[str], by_label: Dict) -> (List[str], Dict):
+    """고른 지문 → (시험에 낼 지문 이름 — 교과서 단락은 같은 단원에서 이어지는 것끼리 이어 붙인 이름 '[교재] 4-1 + 4-2', {이어 붙인 이름: 원래 단락들})"""
+    chosen = {l for l in labels if (by_label.get(l) or {}).get("source_type") == "textbook" and (by_label.get(l) or {}).get("exam_key")}
+    if len(chosen) < 2:
+        return list(labels), {}
+    units = {}
+    for x in sorted(by_label.values(), key=natural_sort_key):
+        if x.get("source_type") == "textbook" and x.get("exam_key") and not qb_link_parts(x.get("label", ""))[0]:
+            units.setdefault(x["exam_key"], []).append(x["label"])
+    to_join, joins = {}, {}
+    for seq in units.values():
+        run = []
+        for l in seq + [None]:
+            if l in chosen:
+                run.append(l)
+                continue
+            if len(run) >= 2:
+                for ch in final_tb_chunks([_qb_words(by_label[x]) for x in run]):
+                    parts = [run[k] for k in ch]
+                    if len(parts) >= 2:
+                        jl = qb_link_label(parts, "join")
+                        joins[jl] = parts
+                        for x in parts:
+                            to_join[x] = jl
+            run = []
+    out = []
+    for l in labels:
+        l2 = to_join.get(l, l)
+        if l2 not in out:
+            out.append(l2)
+    return out, joins
+
+def final_passage_of(by_label: Dict, label: str):
+    """지문 이름 → 지문 (이어 붙인 교과서 지문 '… + …'도 원래 단락들로 만들어 줌 — 초안·계획에는 이어 붙인 이름만 남으므로)"""
+    p = by_label.get(label)
+    if p is not None:
+        return p
+    mode, parts = qb_link_parts(label)
+    if not mode or not all(x in by_label for x in parts):
+        return None
+    ps = [by_label[x] for x in parts]
+    p = {**qb_link_passage(ps, mode), "label": label}
+    if all(x.get("source_type") == "textbook" for x in ps):
+        p["source_type"] = "textbook"
+    return p
+
 def final_likely(p: Dict) -> (float, str):
     """지문이 실제 시험에 나올 가능성 (AI 없음) → (점수, 이유): 교과서 본문 > 모의고사 주요 번호 > 거의 안 나오는 번호 · 같으면 긴 지문 (2문제를 낼 내용이 있음)"""
     label = str(p.get("label", ""))
@@ -12364,10 +12603,27 @@ def final_structure(slots: List[Dict], n_passages: int) -> List[Dict]:
     out = [dict(s) for s in slots]
     if not S:
         return out
+    # v1.8: 지문이 실제 기출의 지문 수 이상이면 실제 기출의 묶음(몇 번~몇 번이 한 지문인지)을 그대로 씀 — 남는 지문은 final_passage_plan이 뺌(회차마다 돌려서)
+    #   (v1.6은 지문 수만 실제 기출에 맞추고 묶음 크기는 고르게 나눠, 운양고1 25-2 기말처럼 교과서 긴 지문 2개에 3문항씩인 구성이 2문항 묶음 4개가 됐음)
+    #   지문이 실제 기출 지문 수보다 적으면 문항이 남으므로 묶음을 더 만듦 (아래)
+    tmpl = {i: s.get("grp", ("i", i)) for i, s in enumerate(slots)}
+    t_groups = len(set(tmpl.values()))
+    if int(n_passages or 0) >= t_groups:
+        gs = [list(g) for g in final_groups(slots)]
+        # v1.9: 지문이 더 많으면 큰 묶음부터 한 문제씩 떼어 지문을 다 넣음 (2026-11-30 선생님: 범위 지문 전부 — 실제 기출도 범위 지문을 거의 다 냄)
+        while len(gs) < min(int(n_passages), S):
+            big = max((g for g in gs if len(g) > 1), key=lambda g: (len(g), min(g)), default=None)
+            if big is None:
+                break
+            k = gs.index(big)
+            gs[k] = big[:-1]
+            gs.append([big[-1]])
+    else:
+        gs = [[i] for i in range(S)]
     G = max(1, min(int(n_passages or 0) or S, S))
     base_n, extra = S // G, S % G  # 묶음 크기: extra개는 base_n+1문제, 나머지는 base_n문제 (문항이 지문의 2배 이하면 2문제 묶음 extra개 + 한 문제)
-    tmpl = {i: s.get("grp", ("i", i)) for i, s in enumerate(slots)}
-    gs = [[i] for i in range(S)]
+    if len(gs) <= G:
+        base_n, extra = 0, 0  # 실제 기출 묶음 그대로 → 더 묶지 않음
 
     def cost(a: List[int], b: List[int]):
         idx = a + b
@@ -12466,8 +12722,30 @@ def final_history(sb, recs: List[Dict]) -> Dict:
     return cache[key]
 
 def _final_hpen(hist: Dict, label: str, t: str) -> int:
-    """앞 회차에 같은 지문·같은 유형을 낸 횟수 (유형을 아직 모르는 칸은 0)"""
-    return 0 if not hist or t == FINAL_ANY else (hist.get("pt") or {}).get((label, final_type_family(t)), 0)
+    """앞 회차(+ v1.6: 이 학교 실제 기출)에 같은 지문·같은 유형을 낸 횟수 (유형을 아직 모르는 칸은 0)"""
+    if not hist or t == FINAL_ANY:
+        return 0
+    fam = final_type_family(t)
+    return sum((hist.get("pt") or {}).get((l, fam), 0) + (hist.get("real") or {}).get((l, fam), 0)
+               for l in (qb_link_parts(label)[1] or [label]))  # v1.8: 이어 붙인 교과서 지문은 원래 단락마다
+
+def final_with_real(hist: Dict, gmap: Dict, school: str, labels: List[str]) -> Dict:
+    """v1.6: 앞 회차 기록에 '이 학교 실제 기출에서 이 지문으로 낸 유형'을 더함 (지문 돌리기 횟수에는 넣지 않음 — 'real'은 유형 피하기에만)"""
+    want = {p for l in (labels or []) for p in (qb_link_parts(l)[1] or [l])}  # v1.8: 이어 붙인 지문은 원래 단락으로
+    real = {}
+    for ex in ((gmap or {}).get("exams") or {}).values():
+        if ex.get("school") != school:
+            continue
+        for q in ex.get("questions", []):
+            l = str(q.get("matched_label") or "")
+            if l in want and q.get("q_type"):
+                k = (l, final_type_family(q["q_type"]))
+                real[k] = real.get(k, 0) + 1
+    if not real:
+        return hist
+    base = dict(hist) if hist else {"pt": {}, "set": {}, "n": 0}
+    base["real"] = real
+    return base
 
 def _final_match(groups: List[List[int]], labs: List[str], pen) -> List[str]:
     """묶음 ↔ 지문 짝: 벌점(앞 회차와 같은 지문·유형) 합이 가장 작게 — 같으면 원래 짝 그대로"""
@@ -12491,16 +12769,29 @@ def final_passage_plan(labels: List[str], by_label: Dict, slots: List[Dict], his
     hist(앞 회차): 앞 회차에 묶음이었던 지문은 뒤로 · 묶음마다 앞 회차와 같은 지문에 같은 유형(특히 어법)이 오지 않게 짝을 맞춤"""
     gs = final_groups(slots)
     order = {l: i for i, l in enumerate(labels)}
-    lk = {l: final_likely(by_label.get(l) or {"label": l}) for l in labels}
+    lk = {l: final_likely(final_passage_of(by_label, l) or {"label": l}) for l in labels}
+    parts_of = lambda l: qb_link_parts(l)[1] or [l]  # v1.8: 이어 붙인 교과서 지문은 원래 단락들
+    is_tb = lambda l: (final_passage_of(by_label, l) or {}).get("source_type") == "textbook"
     keep, dropped = list(labels), []
     if len(labels) > len(gs):
-        top = set(sorted(labels, key=lambda l: (-lk[l][0], order[l]))[:len(gs)])
+        # v1.6: 앞 회차들에 덜 나온 지문부터 (같으면 나올 가능성이 높은 지문) — 회차가 쌓이면 범위 지문이 모두 나오게
+        #   (예전에는 매 회차 같은 지문이 빠져 5회차까지 한 번도 안 나오는 지문이 생겼음)
+        used0 = {}
+        for (l, _fam), c in ((hist or {}).get("pt") or {}).items():
+            used0[l] = used0.get(l, 0) + c
+        used = {l: sum(used0.get(p, 0) for p in parts_of(l)) for l in labels}
+        # v1.8: 교과서 지문은 늘 넣음 (실제 기출은 교과서 본문을 빼지 않음) · 모의고사는 앞 회차에 덜 나온 지문부터
+        top = set(sorted(labels, key=lambda l: (not is_tb(l), used.get(l, 0), -lk[l][0], order[l]))[:len(gs)])
         keep = [l for l in labels if l in top]
         dropped = [l for l in labels if l not in top]
     multi = sorted([g for g in gs if len(g) > 1], key=lambda g: (-len(g), min(g)))
-    hs = (hist or {}).get("set") or {}
-    set_labs = sorted(keep, key=lambda l: (hs.get(l, 0), -lk[l][0], order[l]))[:len(multi)]
-    if hist and hist.get("pt"):
+    hs0 = (hist or {}).get("set") or {}
+    hs = {l: max([hs0.get(p, 0) for p in parts_of(l)] or [0]) for l in keep}
+    # v1.9: 묶음(한 지문 2~3문제)은 원래 여러 문제를 내는 모의고사 지문(41~42·43~45번)부터, 교과서는 맨 뒤
+    #   (2026-11-30 선생님: 교과서는 이번 학기 중간처럼 — 실제 운양고1 26-2 중간은 교과서를 한 문제씩 냄 · v1.8은 교과서 먼저였음)
+    multi_no = lambda l: bool(re.search(r"\d+\s*~\s*\d+\s*번", l))
+    set_labs = sorted(keep, key=lambda l: (not multi_no(l), is_tb(l), hs.get(l, 0), -lk[l][0], order[l]))[:len(multi)]
+    if hist and (hist.get("pt") or hist.get("real")):
         set_labs = _final_match(multi, set_labs, lambda g, l: sum(_final_hpen(hist, l, slots[i]["q_type"]) for i in g))
     want = [None] * len(slots)
     for g, l in zip(multi, set_labs):
@@ -12718,16 +13009,17 @@ def final_assign(rows: List[Dict], slots: List[Dict], labels: List[str], target_
 def final_order(slots: List[Dict], assign: List, labels: List[str]) -> List[Dict]:
     """칸별 문제 → 시험지 순서 문제 목록 (각 문제에 'points'): 지문 순서대로, 같은 글을 쓰는 문제는 붙여서,
     한 지문 안에서는 원래 시험의 유형 순서대로 (서술형은 맨 뒤) · 순서·<보기> 형식 정리 (시험지에만)"""
-    base = {l: i for i, l in enumerate(labels)}
-    t_order = {}
+    # v1.8: 실제 기출의 번호 순서 그대로 (칸 i = 실제 기출 i+1번의 유형·배점) — 실제 운양고·제일고는 지문을 출처 번호순으로 싣지 않음
+    #   (예: 운양고1 25-2 기말 1번 24년 10월 26번, 4~6번 교과서 4-1~4-2, 7번 33번 …) · 한 지문 묶음은 첫 칸 자리에 붙여서
+    g_first = {}
     for i, s in enumerate(slots):
-        t_order.setdefault(s["q_type"], i)
-    picked = [{**r, "points": s["points"]} for s, r in zip(slots, assign) if r is not None]
-    picked.sort(key=lambda r: (r["q_type"] in QB_ESSAY_TYPES, min(base.get(p, 999) for p in _final_row_parts(r, base)), t_order.get(r["q_type"], 99)))
-    first_seen = {}
-    for i, r in enumerate(picked):
-        first_seen.setdefault(_final_pkey(r), i)
-    picked.sort(key=lambda r: (r["q_type"] in QB_ESSAY_TYPES, first_seen[_final_pkey(r)], t_order.get(r["q_type"], 99)))
+        g_first.setdefault(s.get("grp", ("i", i)), i)
+    picked = [({**r, "points": s["points"]}, i) for i, (s, r) in enumerate(zip(slots, assign)) if r is not None]
+    pk_first = {}
+    for r, i in sorted(picked, key=lambda x: x[1]):
+        pk_first.setdefault(_final_pkey(r), g_first[slots[i].get("grp", ("i", i))])
+    picked.sort(key=lambda x: (x[0]["q_type"] in QB_ESSAY_TYPES, pk_first[_final_pkey(x[0])], x[1]))
+    picked = [r for r, _i in picked]
     for i, r in enumerate(picked):
         c = copy.deepcopy(r.get("content") or {})
         if r["q_type"] == "순서" and r.get("difficulty") != QB_GICHUL_LEVEL:
@@ -12872,7 +13164,7 @@ def final_fill_plan(slots: List[Dict], assign: List, labels: List[str], target_r
         # 안 들어간 지문이 빈 칸보다 많으면 범위 앞쪽만 쓰지 않게 고르게 띄엄띄엄
         queue = [queue[int(k * len(queue) / len(empty))] for k in range(len(empty))]
     pre = dict(zip(empty, queue))  # 빈 칸 → 안 들어간 지문 (예전처럼 앞 칸부터 범위 순서대로)
-    if hist and hist.get("pt") and pre:
+    if hist and (hist.get("pt") or hist.get("real")) and pre:
         # 앞 회차와 같은 지문·같은 유형이 되는 짝은 다른 칸과 지문을 맞바꿈 (벌점 합이 줄 때만 — 앞 회차가 없으면 예전과 똑같음)
         cur = [pre.get(i) for i in empty]
         pen = lambda i, l: _final_hpen(hist, l, slots[i]["q_type"]) if l else 0
@@ -12905,17 +13197,37 @@ def final_fill_plan(slots: List[Dict], assign: List, labels: List[str], target_r
     goal = target_raw / 100 * total
 
     def set_levels(all_: bool = False):
+        # v1.6: 모두 '중'에서 시작해, 너무 쉬우면 어려운 유형·높은 배점 칸부터 상(그래도 쉬우면 최상), 너무 어려우면 쉬운 유형·낮은 배점 칸부터 하
+        #   (실제 기출: 학생은 어법·조합형·추론에서 많이 틀리고 주제·제목·요지는 5~7%만 틀림 · 배점도 어려운 유형이 높음
+        #    예전에는 배점 높은 칸부터 '중'을 주고 남은 낮은 배점 칸에 '상'을 줘서 상이 주제·제목·빈칸에 몰리고 상 문항 평균 배점이 중보다 낮았음)
         free = [x for x in plan if all_ or not x.get("fixed")]
+        if not free:
+            return
         have = sum(slots[i]["points"] * FINAL_P.get(r["difficulty"], 0.6) for i, r in enumerate(assign) if r is not None)
         have += sum(slots[x["i"]]["points"] * FINAL_P[x["level"]] for x in plan if not (all_ or not x.get("fixed")))
-        rest = sum(slots[x["i"]]["points"] for x in free)
-        for x in sorted(free, key=lambda x: -slots[x["i"]]["points"]):
-            pt = slots[x["i"]]["points"]
-            want_p = (goal - have) / max(rest, 0.1)
-            lvs = [lv for lv in QB_LEVELS if not (x["q_type"] == "어법 (단일)" and lv == "최상")]
-            x["level"] = min(lvs, key=lambda lv: abs(FINAL_P[lv] - want_p))
-            have += pt * FINAL_P[x["level"]]
-            rest -= pt
+        for x in free:
+            x["level"] = "중"
+        cur = lambda: have + sum(slots[x["i"]]["points"] * FINAL_P[x["level"]] for x in free)
+        hard_first = sorted(free, key=lambda x: (-FINAL_HARD_W.get(x["q_type"], 1.0), -slots[x["i"]]["points"], x["i"]))
+        if cur() > goal:
+            for step, frm in (("상", "중"), ("최상", "상")):
+                for x in hard_first:
+                    if cur() <= goal:
+                        break
+                    if x["level"] != frm or (step == "최상" and x["q_type"] == "어법 (단일)"):
+                        continue
+                    before = abs(cur() - goal)
+                    x["level"] = step
+                    if abs(cur() - goal) > before:
+                        x["level"] = frm  # 목표를 너무 넘으면 되돌리고 다음(배점 낮은) 칸
+        else:
+            for x in reversed(hard_first):
+                if cur() >= goal:
+                    break
+                before = abs(cur() - goal)
+                x["level"] = "하"
+                if abs(cur() - goal) > before:
+                    x["level"] = "중"
 
     def est() -> float:
         v = sum(slots[i]["points"] * FINAL_P.get(r["difficulty"], 0.6) for i, r in enumerate(assign) if r is not None)
@@ -12944,6 +13256,11 @@ def final_fill_plan(slots: List[Dict], assign: List, labels: List[str], target_r
         x.pop("fixed", None)
     return assign, plan
 
+# v1.6: FINAL에서 '상' 이상을 먼저 주는 유형 순서 (운양고 실제 학생 오답률: 어법 29%·추론 30%·조합형 23% vs 주제·요지·제목 5~7%, 유형별 평균 배점도 같은 순서)
+FINAL_HARD_W = {"어법 (개수형)": 3.0, "질문형 (답할 수 없는 질문)": 2.5, "네모 어법 (A)(B)(C)": 2.0, "영영 풀이": 2.0, "지칭 (가리키는 대상)": 1.5,
+                "연결어 (A)(B)": 1.5, "심경 변화": 1.0, "어법 (조합형)": 3.0, "<보기> 일치 조합형": 3.0, "어법 (단일)": 2.5, "추론 (추론 가능·불가)": 2.5, "요약문 (A)(B)": 2.0, "함축 의미": 2.0,
+                "순서": 2.0, "삽입": 2.0, "빈칸": 1.8, "낱말 (문맥상)": 1.8, "내용 일치·불일치": 1.5, "무관한 문장": 0.8, "요지·주장": 0.6, "제목": 0.5, "주제": 0.5}
+
 def final_plan_est(slots: List[Dict], assign: List, plan: List[Dict]) -> float:
     """계획대로 새 문제를 넣었을 때의 예상 평균 (보정 전)"""
     total = sum(s["points"] for s in slots) or 1
@@ -12957,20 +13274,127 @@ def final_plan_cost(model_spec: str, plan: List[Dict]) -> float:
         groups[k] = groups.get(k, 0) + 1
     return sum(qb_job_cost_krw(model_spec, n, True) for n in groups.values())
 
+def final_sent_need(school: str, grade: str, rnd_no) -> int:
+    """이 회차에 넣을 '문장 전체 밑줄 + 있는 대로 고르기' 어법 개수 (QB_FINAL_SENT_COMBO: 몇 회차마다 몇 개)"""
+    every, n = QB_FINAL_SENT_COMBO.get((school, grade), (0, 0))
+    try:
+        r = int(rnd_no or 1)
+    except (TypeError, ValueError):
+        r = 1
+    return n if every and (r - 1) % every == 0 else 0
+
+def final_is_sent_combo(r: Dict) -> bool:
+    """문장 전체 밑줄(밑줄 5개 이상·하나 평균 6단어 이상) + '있는 대로' 어법 조합형인지"""
+    if not r or r.get("q_type") != "어법 (조합형)":
+        return False
+    c = r.get("content") or {}
+    us = [len(re.sub(r"<[^>]+>", " ", x).split()) for x in re.findall(r"<u>(.*?)</u>", str(c.get("passage") or ""), re.S)]
+    return len(us) >= 5 and sum(us) / len(us) >= 6 and "있는 대로" in re.sub(r"<[^>]+>", "", str(c.get("stem") or ""))
+
+# v1.7 FINAL 특수 형식: 학교 → (회차당 개수, {형식: 실제 빈도}) — 운양고 12회 37문항(질문형 5·지칭 3·영영 3·심경 2·네모 1·연결어 1 …),
+#   제일고 12회(지칭 4·질문형 3·연결어 2·심경 2·개수형 2·네모 1 …). 도표·목적·두 지문은 시험 범위 지문에 맞는 글이 없거나 시험지 구성이 달라 아직 넣지 않음
+QB_FINAL_SPECIAL = {"운양고": (3, {"질문형 (답할 수 없는 질문)": 5, "지칭 (가리키는 대상)": 3, "영영 풀이": 3, "심경 변화": 2, "네모 어법 (A)(B)(C)": 1, "연결어 (A)(B)": 1}),
+                    "제일고": (2, {"지칭 (가리키는 대상)": 4, "질문형 (답할 수 없는 질문)": 3, "연결어 (A)(B)": 2, "심경 변화": 2, "어법 (개수형)": 2, "네모 어법 (A)(B)(C)": 1})}
+QB_SPECIAL_FROM = {  # 특수 형식으로 바꿀 수 있는 원래 칸 유형 (앞쪽 먼저)
+    "질문형 (답할 수 없는 질문)": ["내용 일치·불일치", "요지·주장", "제목", "주제"],
+    "지칭 (가리키는 대상)": ["내용 일치·불일치", "요지·주장", "제목", "주제", "빈칸"],
+    "영영 풀이": ["낱말 (문맥상)", "내용 일치·불일치", "제목", "주제"],
+    "심경 변화": ["내용 일치·불일치", "요지·주장", "제목", "주제"],
+    "네모 어법 (A)(B)(C)": ["어법 (단일)", "어법 (조합형)"],
+    "연결어 (A)(B)": ["빈칸"],
+    "어법 (개수형)": ["어법 (조합형)", "어법 (단일)"],
+}
+QB_SPECIAL_TYPES = set(QB_SPECIAL_FROM)
+_CONNECTIVE_RE = re.compile(r"\b(However|Therefore|Thus|For example|For instance|In addition|Moreover|As a result|Instead|In contrast|On the other hand|Similarly|Consequently|"
+                            r"Nevertheless|Otherwise|In other words|Likewise|Furthermore|Hence|Accordingly|Meanwhile)\b")
+
+def _special_fits(fmt: str, body: str) -> bool:
+    """이 지문에 이 특수 형식을 낼 수 있는지 (글 길이·연결어·이야기 글)"""
+    words = len(re.findall(r"[A-Za-z']+", body))
+    if words < 90:
+        return False
+    if fmt == "연결어 (A)(B)":
+        return len(_CONNECTIVE_RE.findall(body)) >= 2
+    if fmt == "심경 변화":
+        return len(re.findall(r"\b(I|my|me)\b", body)) >= 5 or len(re.findall(r"\b(she|he|her|his)\b", body, re.I)) >= 8
+    if fmt == "지칭 (가리키는 대상)":
+        return len(re.findall(r"\b(he|she|they|it|him|her|them|his|its|their)\b", body, re.I)) >= 6
+    return True
+
+def final_mark_special(plan: List[Dict], slots: List[Dict], assign: List, school: str, grade: str, rnd_no, by_label: Dict) -> List[Dict]:
+    """v1.7: 새 문제 계획 중 몇 칸을 이 학교 실제 기출의 특수 형식으로 (회차당 개수·형식 빈도는 QB_FINAL_SPECIAL, 이미 들어간 특수 형식만큼 빼고)
+    묶음이 아닌 칸 · 지문에 맞는 형식만 · 원래 유형이 회차에 하나만 남게 되면 바꾸지 않음 · 문장 밑줄 '있는 대로' 칸은 그대로"""
+    n_want, weights = QB_FINAL_SPECIAL.get(school, (0, {}))
+    need = n_want - sum(1 for r in (assign or []) if r is not None and r.get("q_type") in QB_SPECIAL_TYPES) \
+        - sum(1 for x in (plan or []) if x.get("q_type") in QB_SPECIAL_TYPES)
+    if need <= 0 or not plan:
+        return plan
+    try:
+        rr = random.Random(f"{school}|{grade}|{int(rnd_no or 1)}")
+    except (TypeError, ValueError):
+        rr = random.Random(f"{school}|{grade}")
+    cnt = {}
+    for r in (assign or []):
+        if r is not None:
+            cnt[r["q_type"]] = cnt.get(r["q_type"], 0) + 1
+    for x in plan:
+        cnt[x["q_type"]] = cnt.get(x["q_type"], 0) + 1
+    fmts = list(weights)
+    order = []
+    while fmts and len(order) < len(weights):
+        f = rr.choices(fmts, weights=[weights[x] for x in fmts])[0]
+        order.append(f)
+        fmts.remove(f)
+    used_labels = set()
+    for fmt in order:
+        if need <= 0:
+            break
+        cands = [x for x in plan if not x.get("set") and not x.get("underline") and x.get("q_type") in QB_SPECIAL_FROM[fmt]
+                 and cnt.get(x["q_type"], 0) >= 2 and x.get("label") not in used_labels
+                 and _special_fits(fmt, str((final_passage_of(by_label, x.get("label")) or {}).get("body_text") or ""))]
+        if not cands:
+            continue
+        src = QB_SPECIAL_FROM[fmt]
+        x = min(cands, key=lambda x: (src.index(x["q_type"]), -cnt.get(x["q_type"], 0), rr.random()))
+        cnt[x["q_type"]] -= 1
+        x["q_type"] = fmt
+        used_labels.add(x["label"])
+        need -= 1
+    return plan
+
+def final_mark_sent(plan: List[Dict], slots: List[Dict], assign: List, school: str, grade: str, rnd_no, by_label: Dict) -> List[Dict]:
+    """v1.6: 새 문제 계획 중 어법 칸 일부를 '문장 전체 밑줄 + 있는 대로 고르기'로 (학교·학년 실제 기출 빈도만큼, 이미 들어간 문제만큼 빼고)
+    묶음이 아닌 어법 칸 · 문장 5개 이상 지문 · 운양고는 조합형 칸 먼저, 제일고는 단일형 칸 먼저 (제일고는 문장 밑줄 '하나 고르기'가 더 흔해 한 칸만 바꿈)"""
+    need = final_sent_need(school, grade, rnd_no) - sum(1 for r in (assign or []) if r is not None and final_is_sent_combo(r))
+    if need <= 0 or not plan:
+        return final_mark_special(plan, slots, assign, school, grade, rnd_no, by_label)  # v1.7: 특수 형식도 여기서
+    n_s = lambda l: len(re.findall(r"[.!?](?=[\s\"'”’)]|$)", str((final_passage_of(by_label, l) or {}).get("body_text") or "")))
+    pref = ["어법 (단일)", "어법 (조합형)"] if school == "제일고" else ["어법 (조합형)", "어법 (단일)"]
+    cands = [x for x in plan if x.get("q_type") in pref and not x.get("set") and n_s(x.get("label")) >= 5]
+    cands.sort(key=lambda x: (pref.index(x["q_type"]), -n_s(x["label"]), x["i"]))
+    for x in cands[:need]:
+        x["q_type"] = "어법 (조합형)"
+        x["underline"] = "sentence"
+    return final_mark_special(plan, slots, assign, school, grade, rnd_no, by_label)  # v1.7: 특수 형식도 여기서
+
 def final_plan_enqueue(plan: List[Dict], by_label: Dict, school: str, grade: str, tag: str, text_model: str, api_delay: int,
                        academy_name: str, school_name: str) -> int:
     """계획대로 (지문, 유형, 난이도)마다 필요한 개수만 만들기 작업에 추가 — 만든 문제에 초안 id가 붙어 그 칸에 바로 들어감
     한 지문 묶음은 묶음마다 작업 1건 (첫 문제 + 짝 문제들, 지문은 첫 문제 지문 하나) · 첫 문제가 이미 있으면 짝만"""
     groups, sets = {}, {}
+    by_label = dict(by_label)
+    for x in plan:  # v1.8: 이어 붙인 교과서 지문 '… + …'은 원래 단락으로 만들어 넣음
+        if x["label"] not in by_label and final_passage_of(by_label, x["label"]) is not None:
+            by_label[x["label"]] = final_passage_of(by_label, x["label"])
     for x in plan:
         if x["label"] not in by_label:
             continue
         if x.get("set"):
             sets.setdefault(x["set"], []).append(x)
             continue
-        k = (x["label"], x["q_type"], x["level"])
+        k = (x["label"], x["q_type"], x["level"], x.get("underline") or "")  # v1.6: 문장 밑줄 칸은 따로
         groups[k] = groups.get(k, 0) + 1
-    tuples = [(by_label[l], t, lv, n) for (l, t, lv), n in groups.items()]
+    tuples = [(by_label[l], t, lv, n) + (({"underline": u},) if u else ()) for (l, t, lv, u), n in groups.items()]
     for key, xs in sets.items():
         xs = sorted(xs, key=lambda x: x.get("set_no", 0))
         mates = lambda ys: [{"q_type": y["q_type"], "difficulty": y["level"], "set_no": y.get("set_no", 0)} for y in ys]
@@ -13715,21 +14139,27 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
     sel = _qb_passage_picker("final_labels", mock_lib, _qb_chip_counts(summary, "passage_label"))
 
     # 3) 구성
-    tmpls = final_templates(gmap, school, grade)
+    tmpls = final_templates(gmap, school, grade, series)  # v1.8: 같은 학기·같은 시험(예: 2학기 기말) 기출 먼저
     with st.container(key="qb_card_final_opts"):
         st.markdown("<div class='qb-title'>시험 구성<span>실제 기출 한 회의 유형·배점·문항 수를 그대로 따라요</span></div>", unsafe_allow_html=True)
         if not tmpls:
             st.warning(f"{school} {grade} 실제 기출이 아직 없어요. '변형문제 은행·시험지 → 🏫 기출 표시'에서 기출 시험지를 먼저 올려 주세요.")
             return
-        t_id = _qb_row("참고 기출").selectbox("참고 기출", [e for e, _ in tmpls], key=f"final_tmpl_{school}_{grade}", label_visibility="collapsed",
-                                             format_func=lambda e: (lambda x: f"{x['display']} · {len(x.get('questions', []))}문항")(gmap["exams"][e]),
-                                             index=next((i for i, (e, _) in enumerate(tmpls) if e == last.get("template")), 0))
+        mc_only = _qb_row("논·서술형").checkbox("이번 시험은 객관식만 (논·서술형 없음) — 서술형 없던 기출만 틀로", value=False, key=f"final_mc_only_{school}_{grade}")
+        t_pick = final_rotate_template(tmpls, rounds, mc_only)  # v1.9: 회차마다 다른 실제 기출 (같은 학기·같은 시험 먼저, 그다음 최근 시험)
+        t_opts = [e for e, x in tmpls if not (mc_only and final_has_essay(x))] or [e for e, _ in tmpls]
+        t_id = _qb_row("참고 기출").selectbox("참고 기출", t_opts, key=f"final_tmpl_{school}_{grade}_{series}_{next_round}_{int(mc_only)}", label_visibility="collapsed",
+                                             format_func=lambda e: (lambda x: f"{x['display']} · {len(x.get('questions', []))}문항"
+                                                                    + (" · 앞 회차에 씀" if any(r.get("template") == e for r in rounds) else ""))(gmap["exams"][e]),
+                                             index=t_opts.index(t_pick) if t_pick in t_opts else 0)
         ex_t = gmap["exams"][t_id]
         full_types = final_full_types(sb, t_id) if any(q.get("q_type") not in QB_TYPES for q in ex_t.get("questions", [])) else {}
         slots_t = final_slots(ex_t, full_types)
-        lab_order0 = sorted(sel, key=lambda l: natural_sort_key({"label": l}))
-        slots = final_structure(slots_t, len(sel))  # 고른 지문 수에 맞춘 한 지문 묶음 구조
-        hist = final_history(sb, rounds) if rounds else None  # 같은 시험 이름의 앞 회차: 묶음 지문·같은 지문 같은 유형(어법 등)이 겹치지 않게
+        sel_g, tb_joins = final_join_textbook(sel, by_label)  # v1.8: 교과서 단락은 실제 시험처럼 이어 붙여 긴 지문으로
+        lab_order0 = sorted(sel_g, key=lambda l: natural_sort_key({"label": l}))
+        slots = final_structure(slots_t, len(sel_g))  # 고른 지문 수에 맞춘 한 지문 묶음 구조 (지문이 실제 기출 지문 수 이상이면 실제 기출 묶음 그대로)
+        hist = final_history(sb, rounds) if rounds else None
+        hist = final_with_real(hist, gmap, school, sel)  # v1.6: 이 학교 실제 기출에 나온 지문·유형도 피함  # 같은 시험 이름의 앞 회차: 묶음 지문·같은 지문 같은 유형(어법 등)이 겹치지 않게
         keep, want, dropped, lk = final_passage_plan(lab_order0, by_label, slots, hist)
         tcount = {}
         for s in slots:
@@ -13741,6 +14171,10 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
         st.markdown(f"<div class='qb-note'>📐 참고 기출은 지문 {len(final_groups(slots_t))}개로 {len(slots_t)}문항 — 한 지문에 여러 문제를 묶은 곳 {len(t_sets)}개"
                     + (" (" + " · ".join(f"{slots_t[g[0]]['no']}~{slots_t[g[-1]]['no']}번" for g in t_sets) + ")" if t_sets else "") + "</div>",
                     unsafe_allow_html=True)
+        if tb_joins:
+            st.markdown("<div class='qb-note'>📚 교과서 단락은 실제 시험처럼 이어 붙여 긴 지문으로 내요: "
+                        + " · ".join(f"{html.escape(j)} ({sum(_qb_words(by_label[x]) for x in ps)}단어)" for j, ps in tb_joins.items()) + "</div>",
+                        unsafe_allow_html=True)
         if tcount.get(FINAL_ANY):
             st.markdown(f"<div class='qb-note'>'{FINAL_ANY}' {tcount[FINAL_ANY]}칸은 기출 분석에서 유형을 알아보지 못한 문항이에요 (예: 지칭). "
                         "문항 수를 실제 시험과 같게 하려고 다른 선택형 문제로 채워요.</div>", unsafe_allow_html=True)
@@ -13774,7 +14208,8 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
         multi = [g for g in final_groups(slots) if len(g) > 1]
         set_labs = list(dict.fromkeys(l for l in want if l))
         if dropped:
-            st.warning(f"고른 지문 {len(sel)}개가 문항 {len(slots)}개보다 많아서, 시험에 나올 가능성이 높은 지문 {len(keep)}개만 한 문제씩 넣어요. 뺀 지문: "
+            st.warning(f"지문 {len(sel_g)}개(교과서는 이어 붙인 뒤)가 참고 기출의 지문 수 {len(final_groups(slots))}개보다 많아서, 이번 회차는 {len(keep)}개만 넣어요 "
+                       "(교과서는 늘 넣고, 모의고사는 앞 회차에 덜 나온 지문부터 — 회차마다 돌아가며 빠져 모든 지문이 나와요). 뺀 지문: "
                        + ", ".join(l + (f"({lk[l][1]})" if lk[l][1] else "") for l in dropped))
         else:
             st.caption(f"📌 고른 지문 {len(keep)}개를 모두 넣고, 한 지문은 시험지에 한 번만 실어요 (같은 지문을 따로 내면 학생이 서로 비교해 답을 맞힐 수 있어서)."
@@ -13802,7 +14237,8 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
     b1, b2 = st.columns([2, 1])
     again = False
     if fresh:
-        fplan = final_fill_plan(slots, [None] * len(slots), lab_order, target - delta, want=want, hist=hist)[1] if sel else []
+        fplan = final_mark_sent(final_fill_plan(slots, [None] * len(slots), lab_order, target - delta, want=want, hist=hist)[1],
+                                slots, [None] * len(slots), school, grade, next_round, by_label) if sel else []
         fcost = final_plan_cost(text_model, fplan)
         make = b1.button(f"🤖 새 문제 {len(slots)}개로 {FINAL_TITLE} {next_round}회차 만들기 · 약 {fcost:,.0f}원", type="primary",
                          disabled=not sel or not series or draft is not None, use_container_width=True, key="final_make_new")
@@ -13904,8 +14340,8 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
         elif abs(off) > 5 and all(r is not None for r in v_assign):
             st.info(f"예상 평균이 목표보다 {abs(off):.0f}점 {'낮아요' if off < 0 else '높아요'} (새 문제가 정답 검증에서 난이도가 낮춰지거나 바뀌었을 수 있어요).")
         elif any(r is None for r in v_assign):
-            plan2 = [x for x in final_fill_plan(v_slots, v_assign, view["lab_order"], view["target"] - view["delta"], want=view.get("want"), hist=hist)[1]
-                     if v_assign[x["i"]] is None]
+            plan2 = final_mark_sent([x for x in final_fill_plan(v_slots, v_assign, view["lab_order"], view["target"] - view["delta"], want=view.get("want"), hist=hist)[1]
+                                     if v_assign[x["i"]] is None], v_slots, v_assign, school, grade, view["round"], by_label)
             n_empty = sum(1 for r in v_assign if r is None)
             st.warning(f"{n_empty}칸은 새 문제가 들어오지 못했어요" + (f" (작업 {len(failed)}건 실패)" if failed else " (정답 검증에서 빠짐 등)")
                        + ". 그 칸만 다시 만들거나, 빈 칸은 둔 채 저장할 수 있어요.")
@@ -13933,6 +14369,7 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
                                       f"{'쉬운' if off < 0 else '어려운'} 문제로 바꿔요 (그러면 예상 평균 약 {est3:g}점)", value=True, key="final_fix_level")
                 if use_fix:
                     a2, plan = a3, plan3
+        plan = final_mark_sent(plan, v_slots, a2, school, grade, view["round"], by_label)  # v1.6: 문장 밑줄 '있는 대로' 어법
         if plan:
             n_one = sum(1 for x in plan if x.get("why") in ("cover", "empty"))
             n_setk = len({x["set"] for x in plan if x.get("set")})
