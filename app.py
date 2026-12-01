@@ -6583,7 +6583,7 @@ def qb_school_pack_load(sb, dna: Dict = None) -> Dict:
 
 # ---- 출제 규칙 버전 (2026-11-10): 학교 스타일을 담는 규칙을 바꿀 때마다 올리고, 만든 문제에 그때 버전을 남김 ----
 #   버전 기록이 없는 예전 문제는 v1.0으로 봄 (저장된 문제를 고치지 않고 읽을 때만 판단). 실제 기출은 버전 없음
-QB_RULES_VERSION = "2.1"
+QB_RULES_VERSION = "2.2"
 QB_RULES_HISTORY = [
     ("1.0", "~2026-11-09", "학교 스타일·지문 변형 비율·어법 출제 빈도·헷갈림 장치·난이도 판정 (선지 길이 기준 없음)"),
     ("1.1", "2026-11-10", "학년 반영 · 학교·학년·유형별 선지 길이(24~26년 실제 기출 30개 측정) · 상·최상 선지 어휘 기준"),
@@ -6614,6 +6614,9 @@ QB_RULES_HISTORY = [
     ("2.1", "2026-12-01", "FINAL (A)(B) 두 글 묶음의 두 문제 발문을 실제 운양고1 기출 짝 그대로: '(A)의 필자의 관점에서 (B)의 현상을 설명한 것' + '(A)와 (B)를 읽고 추론할 수 없는 것' · "
                           "'윗글 (A), (B)를 읽고, 분석한 내용으로 적절하지 않은 것' + '윗글 (A)의 주제' · '윗글 (A)의 제목' + '윗글 (A), (B)를 읽고 추론할 수 있는 내용' "
                           "(v2.0은 두 문제가 같은 발문 '추론할 수 있는 내용'으로 나올 수 있었음) · 실제 기출 (A)(B) 찾을 때 순서 문제의 단락 (A)(B)(C)는 뺌"),
+    ("2.2", "2026-12-01", "FINAL (A)(B) 두 글 묶음 자리는 실제처럼 추론·일치·주제·제목 칸만 (순서·요약문·삽입·빈칸 칸에 넣으면 그 유형이 시험지에서 빠졌음) · "
+                          "두 문제 유형은 원래 칸 유형에 가장 가까운 실제 발문 짝 · 만들기 전·저장 전 검수(0원): 한 지문 묶음에서 같은 것을 두 번 묻는 계획은 돈을 쓰기 전에 멈춤 · "
+                          "운양고 고1 FINAL 교과서 지문은 순서·어휘·어법 칸으로(26-2 중간 고1 교과서 = 순서 1·낱말 1 — 운양고 졸업생 분석을 기출로 확인)"),
 ]
 
 def qb_ver(r: Dict) -> str:
@@ -13460,11 +13463,14 @@ def final_mark_pair(plan: List[Dict], slots: List[Dict], assign: List, school: s
     body = lambda l: str((final_passage_of(by_label, l) or {}).get("body_text") or "")
     for k in range(max(0, need)):
         gs = {g[0]: g for g in final_groups(slots)}
-        singles = [x for x in plan if not x.get("set") and not x.get("underline") and x["q_type"] not in QB_SPECIAL_TYPES and x["q_type"] not in QB_ESSAY_TYPES
+        singles = [x for x in plan if not x.get("set") and not x.get("underline") and (x["q_type"] not in QB_SPECIAL_TYPES or slots[x["i"]].get("pair"))
+                   and x["q_type"] not in QB_ESSAY_TYPES
                    and len(gs.get(x["i"], [])) == 1 and not qb_link_parts(x["label"])[0]
                    and (final_passage_of(by_label, x["label"]) or {}).get("source_type") != "textbook" and len(body(x["label"]).split()) >= 80]
         by_i = {x["i"]: x for x in singles}
-        adj = [(by_i[i], by_i[i + 1]) for i in sorted(by_i) if i + 1 in by_i]
+        # v2.2: 실제 (A)(B)는 추론·일치·주제·제목 자리 — 순서·요약문·삽입·빈칸 칸에 넣으면 그 유형이 시험지에서 빠짐 (2026-12-01 운양고1 2회차 순서 0개)
+        ok_t = lambda x: bool(slots[x["i"]].get("pair")) or x["q_type"] in QB_PAIR_TYPES or slots[x["i"]].get("q_type") == FINAL_ANY  # 실제 '아무 유형' 칸도
+        adj = [(by_i[i], by_i[i + 1]) for i in sorted(by_i) if i + 1 in by_i and ok_t(by_i[i]) and ok_t(by_i[i + 1])]
         if not adj:
             break
         labs = list(dict.fromkeys(x["label"] for x in singles))
@@ -13473,7 +13479,7 @@ def final_mark_pair(plan: List[Dict], slots: List[Dict], assign: List, school: s
         la, lb = max(((a, b) for n, a in enumerate(labs) for b in labs[n + 1:]), key=lambda ab: final_topic_sim(body(ab[0]), body(ab[1])))
         mid = len(slots) / 2
         # 칸: 참고 기출에서 (A)(B)였던 칸 먼저, 그다음 두 글 유형(추론·일치·주제·제목·요지)에 가까운 칸, 시험지 가운데쯤
-        t1, t2 = max(adj, key=lambda tt: (sum(1 for t in tt if slots[t["i"]].get("pair")), sum(1 for t in tt if t["q_type"] in QB_PAIR_TYPES), -abs(tt[0]["i"] - mid)))
+        t1, t2 = max(adj, key=lambda tt: (sum(1 for t in tt if slots[t["i"]].get("pair")), -abs(tt[0]["i"] - mid)))
 
         def swap_into(lab, target):
             src = next(x for x in singles if x["label"] == lab)
@@ -13484,7 +13490,10 @@ def final_mark_pair(plan: List[Dict], slots: List[Dict], assign: List, school: s
         swap_into(lb, t2)
         la, lb = sorted([t1["label"], t2["label"]], key=lambda l: natural_sort_key({"label": l}))
         lab = qb_link_label([la, lb], "pair")
-        combo = FINAL_PAIR_COMBOS[(r0 + k) % len(FINAL_PAIR_COMBOS)]
+        t_orig = (t1["q_type"], t2["q_type"])
+        nc = len(FINAL_PAIR_COMBOS)
+        combo = max(FINAL_PAIR_COMBOS, key=lambda c: (sum(1 for (ct, _), ot in zip(c, t_orig) if final_type_family(ct) == final_type_family(ot)),
+                                                       -((FINAL_PAIR_COMBOS.index(c) - (r0 + k)) % nc)))  # v2.2
         key = uuid.uuid4().hex[:12]
         for no, (x, (t, stem), (_t, other)) in enumerate(((t1, combo[0], combo[1]), (t2, combo[1], combo[0])), 1):
             x.update(label=lab, q_type=t, set=key, set_no=no, stem_hint=stem, stem_other=other)  # v2.1: 실제 발문
@@ -13492,9 +13501,84 @@ def final_mark_pair(plan: List[Dict], slots: List[Dict], assign: List, school: s
         slots[t1["i"]]["pair_label"] = slots[t2["i"]]["pair_label"] = lab
     return plan
 
+# ---- 만들기 전·저장 전 검수 (2026-12-01 선생님: '만들기 전에 검수하는 건 없어? 헛돈을 쓰고 있잖아') — AI를 부르지 않아 0원 ----
+#   실제 기출의 한 지문 묶음((A)(B) 두 글 포함)은 두 문제가 늘 서로 다른 것을 물음 → 같은 것을 묻는 계획은 돈을 쓰기 전에 멈추고,
+#   만든 문제도 저장 전에 한 번 더 봄 (유형·부정 발문·묻는 글이 모두 같으면 같은 것을 묻는 것)
+def final_ask_key(q_type: str, stem) -> tuple:
+    """두 문제가 같은 것을 묻는지 보는 열쇠: (유형, 부정 발문인지, 묻는 글 (A)·(B)·둘 다)"""
+    s_ = re.sub(r"<[^>]+>", "", str(stem or ""))
+    scope = "AB" if ("(A)" in s_ and "(B)" in s_) else ("A" if "(A)" in s_ else ("B" if "(B)" in s_ else ""))
+    return (q_type, bool(re.search(r"없는|않은|아닌|틀린|어긋", s_)), scope)
+
+def final_plan_issues(plan: List[Dict]) -> List[str]:
+    """만들기 전 검수: 한 묶음 안에서 같은 유형·같은 발문을 두 번 만들려 하거나, (A)(B) 묶음에 실제 기출 발문이 안 정해졌으면 알림"""
+    sets, out = {}, []
+    for x in plan or []:
+        if x.get("set"):
+            sets.setdefault(x["set"], []).append(x)
+    for xs in sets.values():
+        seen = {}
+        for x in xs:
+            k = (x["q_type"], str(x.get("stem_hint") or ""))
+            if k in seen:
+                out.append(f"{seen[k]['i'] + 1}·{x['i'] + 1}번칸 {x['label']}: 한 묶음에서 같은 것을 물음 ({x['q_type']}"
+                           + (f" · '{x['stem_hint']}'" if x.get("stem_hint") else "") + ")")
+            seen[k] = x
+        if any(QB_LINK_PAIR in str(x.get("label", "")) for x in xs) and not all(x.get("stem_hint") for x in xs):
+            out.append(f"(A)(B) 묶음 {xs[0]['label']}: 문제마다 실제 기출 발문이 정해지지 않음")
+    return out
+
+def final_exam_issues(qs: List[Dict]) -> List[str]:
+    """저장 전 검수: 한 지문 묶음 안 두 문제가 같은 것을 묻는지 (유형·부정 발문·묻는 글이 모두 같음)"""
+    by_set, out = {}, []
+    for k, r in enumerate(qs or []):
+        sid = (r.get("content") or {}).get("set_id")
+        if sid:
+            by_set.setdefault(sid, []).append(k)
+    for ii in by_set.values():
+        seen = {}
+        for i in ii:
+            st_ = (qs[i].get("content") or {}).get("stem")
+            k = final_ask_key(qs[i]["q_type"], st_)
+            if k in seen:
+                out.append(f"{seen[k] + 1}·{i + 1}번: 한 지문 묶음에서 같은 것을 물음 ({qs[i]['q_type']} · '{re.sub(r'<[^>]+>', '', str(st_ or ''))[:45]}')")
+            seen[k] = i
+    return out
+
+# ---- v2.2 교과서 지문 자리 (2026-12-01) ----
+#   실제 운양고 26-2 중간 고1(이번 선생님): 교과서 지문은 5번 낱말·6번 순서(+논술형 1)뿐, 나머지는 모의고사
+#   = 운양고 졸업생 분석 '교과서 지문에서는 순서 배열과 어휘/어법 문제가 하나씩 고정, 다른 문형은 안 나옴' (25-2 기말 고1은 일치·제목도 냈음 — 선생님이 바뀜)
+#   → 칸 유형(참고 기출)은 그대로 두고, 교과서 지문을 순서·낱말·어법 칸으로 옮김 (그 칸의 모의고사 지문과 맞바꿈)
+QB_FINAL_TB_TYPES = {("운양고", "고1"): ["순서", "낱말 (문맥상)", "어법 (조합형)", "어법 (단일)"]}
+
+def final_mark_tb(plan: List[Dict], slots: List[Dict], school: str, grade: str, by_label: Dict) -> List[Dict]:
+    """v2.2: 교과서 지문이 순서·어휘·어법 아닌 한 문제 칸에 있으면, 순서·어휘·어법 칸의 모의고사 지문과 맞바꿈 (순서 1 + 어휘/어법 고르게)"""
+    want_t = QB_FINAL_TB_TYPES.get((school, grade))
+    if not want_t or not plan:
+        return plan
+    gs = {g[0]: g for g in final_groups(slots)}
+    single = lambda x: not x.get("set") and len(gs.get(x["i"], [])) == 1  # 문장 밑줄 어법 칸도 어법 (교과서 지문은 문장이 많아 됨)
+    is_tb = lambda x: (final_passage_of(by_label, x["label"]) or {}).get("source_type") == "textbook"
+    fam = lambda t: "어휘·어법" if t != "순서" else "순서"
+    used = {}
+    for x in plan:
+        if single(x) and is_tb(x) and x["q_type"] in want_t:
+            used[fam(x["q_type"])] = used.get(fam(x["q_type"]), 0) + 1
+    for x in [x for x in plan if single(x) and is_tb(x) and x["q_type"] not in want_t]:
+        cands = [y for y in plan if single(y) and not is_tb(y) and y["q_type"] in want_t and not qb_link_parts(y["label"])[0]]
+        if not cands:
+            break
+        # 순서는 교과서에서 1문제(실제 26-2 중간), 나머지 교과서 지문은 어휘·어법으로
+        y = min(cands, key=lambda y: (fam(y["q_type"]) == "순서" and used.get("순서", 0) >= 1, used.get(fam(y["q_type"]), 0),
+                                      want_t.index(y["q_type"]), abs(y["i"] - x["i"])))
+        x["label"], y["label"] = y["label"], x["label"]
+        used[fam(y["q_type"])] = used.get(fam(y["q_type"]), 0) + 1
+    return plan
+
 def final_mark_sent(plan: List[Dict], slots: List[Dict], assign: List, school: str, grade: str, rnd_no, by_label: Dict) -> List[Dict]:
     """v1.6: 새 문제 계획 중 어법 칸 일부를 '문장 전체 밑줄 + 있는 대로 고르기'로 (학교·학년 실제 기출 빈도만큼, 이미 들어간 문제만큼 빼고)
     묶음이 아닌 어법 칸 · 문장 5개 이상 지문 · 운양고는 조합형 칸 먼저, 제일고는 단일형 칸 먼저 (제일고는 문장 밑줄 '하나 고르기'가 더 흔해 한 칸만 바꿈)"""
+    plan = final_mark_tb(plan, slots, school, grade, by_label)  # v2.2: 교과서 지문은 순서·어휘·어법 칸으로 (운양고 고1)
     plan = final_mark_pair(plan, slots, assign, school, grade, rnd_no, by_label)  # v2.0: (A)(B) 두 글 묶음 먼저 (운양고 고1)
     need = final_sent_need(school, grade, rnd_no) - sum(1 for r in (assign or []) if r is not None and final_is_sent_combo(r))
     if need <= 0 or not plan:
@@ -13512,6 +13596,9 @@ def final_plan_enqueue(plan: List[Dict], by_label: Dict, school: str, grade: str
                        academy_name: str, school_name: str) -> int:
     """계획대로 (지문, 유형, 난이도)마다 필요한 개수만 만들기 작업에 추가 — 만든 문제에 초안 id가 붙어 그 칸에 바로 들어감
     한 지문 묶음은 묶음마다 작업 1건 (첫 문제 + 짝 문제들, 지문은 첫 문제 지문 하나) · 첫 문제가 이미 있으면 짝만"""
+    issues = final_plan_issues(plan)  # 만들기 전 검수 (0원)
+    if issues:
+        raise ValueError("만들기 전 검수에서 멈춤 (돈을 쓰기 전): " + " / ".join(issues))
     groups, sets = {}, {}
     by_label = dict(by_label)
     for x in plan:  # v1.8: 이어 붙인 교과서 지문 '… + …'은 원래 단락으로 만들어 넣음
@@ -14392,6 +14479,10 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
                 "want": list(src.get("want") or []), "at": time.strftime("%Y-%m-%d %H:%M"), "mode": kind}
 
     def start_draft(d: Dict, cost: float):
+        iss = final_plan_issues(d["plan"])  # 만들기 전 검수 (0원)
+        if iss:
+            st.session_state.gen_flash = "⛔ 만들기 전 검수에서 멈췄어요 (돈은 쓰지 않았어요): " + " / ".join(iss)
+            return
         key3 = (school, grade, series)
         final_doc_update(sb, drafts_change=lambda ds: [x for x in ds if (x.get("school"), x.get("grade"), x.get("series")) != key3] + [d])
         n = final_plan_enqueue(d["plan"], by_label, school, grade, d["id"], text_model, api_delay, academy_name, school_name)
@@ -14480,7 +14571,9 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
                        + ". 그 칸만 다시 만들거나, 빈 칸은 둔 채 저장할 수 있어요.")
             if plan2:
                 cost2 = final_plan_cost(text_model, plan2)
-                if st.button(f"🛠️ 빈 {len(plan2)}칸 다시 만들기 · 약 {cost2:,.0f}원", key="final_draft_retry"):
+                if final_plan_issues(plan2):
+                    st.error("⛔ 만들기 전 검수: " + " / ".join(final_plan_issues(plan2)))
+                elif st.button(f"🛠️ 빈 {len(plan2)}칸 다시 만들기 · 약 {cost2:,.0f}원", key="final_draft_retry"):
                     did = draft["id"]
                     ids = [r["id"] if r else None for r in v_assign]
                     final_doc_update(sb, drafts_change=lambda ds: [({**x, "assign": ids, "plan": plan2} if x.get("id") == did else x) for x in ds])
@@ -14520,6 +14613,9 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
             "academy": academy_name, "predicted": pred}  # 시행일은 지금 칸 그대로 (비우면 시험지에 빈칸)
     stu = render_final_exam(qs, {**meta, "with_answers": False})
     tea = render_final_exam(qs, {**meta, "with_answers": True})
+    iss_q = final_exam_issues(qs)  # 저장 전 검수 (0원)
+    if iss_q:
+        st.error("🔎 저장 전 검수: " + " / ".join(iss_q) + " — 실제 기출에서는 한 지문 묶음의 두 문제가 늘 다른 것을 물어요.")
     d1, d2, d3 = st.columns([1, 1, 1.3])
     d1.download_button("📥 학생용 HTML", stu, f"{FINAL_TITLE} {view['round']}회차 학생용.html", "text/html", use_container_width=True, key="final_dl1")
     d2.download_button("📥 교사용 HTML (정답·해설)", tea, f"{FINAL_TITLE} {view['round']}회차 교사용.html", "text/html", use_container_width=True, key="final_dl2")
