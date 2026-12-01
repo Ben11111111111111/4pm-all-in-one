@@ -6583,7 +6583,7 @@ def qb_school_pack_load(sb, dna: Dict = None) -> Dict:
 
 # ---- 출제 규칙 버전 (2026-11-10): 학교 스타일을 담는 규칙을 바꿀 때마다 올리고, 만든 문제에 그때 버전을 남김 ----
 #   버전 기록이 없는 예전 문제는 v1.0으로 봄 (저장된 문제를 고치지 않고 읽을 때만 판단). 실제 기출은 버전 없음
-QB_RULES_VERSION = "2.0"
+QB_RULES_VERSION = "2.1"
 QB_RULES_HISTORY = [
     ("1.0", "~2026-11-09", "학교 스타일·지문 변형 비율·어법 출제 빈도·헷갈림 장치·난이도 판정 (선지 길이 기준 없음)"),
     ("1.1", "2026-11-10", "학년 반영 · 학교·학년·유형별 선지 길이(24~26년 실제 기출 30개 측정) · 상·최상 선지 어휘 기준"),
@@ -6611,6 +6611,9 @@ QB_RULES_HISTORY = [
     ("2.0", "2026-11-30", "FINAL (A)(B) 두 글 묶음: 실제 운양고1 26-1 기말·26-2 중간처럼 범위 안 모의고사 두 글(주제가 비슷한 것)을 (A)(B)로 싣고 2문제 "
                           "('(A)의 필자의 관점에서 (B)…' · '(A)와 (B)를 읽고 추론할 수 없는 것' · '윗글 (A)의 주제' 등) — 운양고 고1만, 회차마다 1곳(참고 기출에 더 있으면 최대 2곳) · "
                           "이웃한 한 문제 칸 2개를 바꿔 문항 수·범위 지문 수는 그대로"),
+    ("2.1", "2026-12-01", "FINAL (A)(B) 두 글 묶음의 두 문제 발문을 실제 운양고1 기출 짝 그대로: '(A)의 필자의 관점에서 (B)의 현상을 설명한 것' + '(A)와 (B)를 읽고 추론할 수 없는 것' · "
+                          "'윗글 (A), (B)를 읽고, 분석한 내용으로 적절하지 않은 것' + '윗글 (A)의 주제' · '윗글 (A)의 제목' + '윗글 (A), (B)를 읽고 추론할 수 있는 내용' "
+                          "(v2.0은 두 문제가 같은 발문 '추론할 수 있는 내용'으로 나올 수 있었음) · 실제 기출 (A)(B) 찾을 때 순서 문제의 단락 (A)(B)(C)는 뺌"),
 ]
 
 def qb_ver(r: Dict) -> str:
@@ -6631,7 +6634,7 @@ def qb_ver_mix(qs: List[Dict]) -> str:
 def qb_build_prompt(label: str, text: str, q_type: str, level: str, school: str, count: int,
                     avoid: List[str], dna_rules: str, essay_rules: str, existing: List[Dict] = None, underline: str = "mix",
                     yt_points: List[Dict] = None, yt_focus: bool = False, unit_other: str = "", grade: str = "", pack: Dict = None,
-                    set_passage: str = ""):
+                    set_passage: str = "", stem_hint: str = "", stem_other: str = ""):
     """→ (공통 앞부분, 이번 출제 부분, 문항별 계획). grade: '고1'·'고2' (비우면 지문 이름으로 판단)
     set_passage: 묶음 짝 문제 — 학생이 볼 지문(첫 문제의 밑줄·빈칸·틀린 표현 포함). 이 지문으로 풀리게 만들고 지문은 프로그램이 이걸로 바꿈
     pack: v1.2 학교별 실제 기출 꾸러미 (qb_school_pack) — 없으면 v1.1과 같은 프롬프트
@@ -6652,6 +6655,10 @@ def qb_build_prompt(label: str, text: str, q_type: str, level: str, school: str,
     if q_type == "요약문 (A)(B)":
         extra += QB_SUMMARY_WORDS + "\n"
     extra += qb_link_note(label, text)
+    if stem_hint:  # v2.1: FINAL (A)(B) 묶음 — 실제 기출 발문 그대로
+        extra += (f"\n[발문 — 실제 {school} 기출 그대로]\n- 이 문제의 stem은 정확히 '{stem_hint}'이다. 이 발문이 묻는 것에 맞게 정답·오답을 만든다"
+                  " ('없는 것'·'적절하지 않은 것'이면 정답이 그 하나, '(A)의 ~'면 (A) 글 기준).\n"
+                  + (f"- 같은 (A)(B) 묶음의 다른 문제는 '{stem_other}'를 묻는다. 그 문제와 같은 내용·같은 판단을 묻는 선택지를 만들지 않는다.\n" if stem_other else ""))
     if set_passage:
         extra += ("\n[묶음 문제 — 실제 기출처럼 이 지문 하나에 다른 문제가 함께 실림]\n"
                   "- 학생이 보는 지문은 아래 [함께 실리는 지문]이다(다른 문제의 밑줄·기호·빈칸·일부러 틀리게 바꾼 낱말·어법 표현이 들어 있음).\n"
@@ -6715,12 +6722,16 @@ def qb_build_prompt(label: str, text: str, q_type: str, level: str, school: str,
 def qb_generate(gclient, model: str, label: str, text: str, q_type: str, level: str, school: str, count: int,
                 avoid: List[str], dna_rules: str, essay_rules: str, logs: List[str], existing: List[Dict] = None, underline: str = "mix",
                 yt_points: List[Dict] = None, yt_focus: bool = False, unit_other: str = "", grade: str = "", pack: Dict = None,
-                set_passage: str = "") -> List[Dict]:
-    """변형문제 count개 생성 (형식이 맞지 않는 문항은 버림) · set_passage: 묶음 짝 문제면 지문을 그 지문으로 바꿈"""
+                set_passage: str = "", stem_hint: str = "", stem_other: str = "") -> List[Dict]:
+    """변형문제 count개 생성 (형식이 맞지 않는 문항은 버림) · set_passage: 묶음 짝 문제면 지문을 그 지문으로 바꿈
+    stem_hint: v2.1 실제 기출 발문 그대로 (FINAL (A)(B) 묶음) — 만든 문제의 발문을 이걸로 맞추고 정답 검증도 이 발문으로"""
     shared, task, plans = qb_build_prompt(label, text, q_type, level, school, count, avoid, dna_rules, essay_rules, existing, underline,
-                                          yt_points, yt_focus, unit_other, grade, pack, set_passage)
+                                          yt_points, yt_focus, unit_other, grade, pack, set_passage, stem_hint, stem_other)
     out = _qb_call(gclient, model, [shared, task], SCHEMA_QBANK, 0.7, logs, f"{label} {q_type} {level} 생성", cache_first=True)
     qs = qb_parse(out, q_type, count, plans, text)
+    if stem_hint:
+        for q in qs:
+            q["stem"] = stem_hint
     if set_passage:
         for q in qs:
             q["passage"] = set_passage  # 학생이 보는 지문 = 첫 문제 지문 (정답 검증도 이 지문으로)
@@ -6895,7 +6906,7 @@ def _generate_qbank_item(sb_factory, gclient, item: Dict, opts: Dict, dna_rules:
         time.sleep(opts.get("api_delay", 3))
         questions = qb_generate(gclient, model, label, item["text"], q_type, level, school, count, avoid, dna_rules, essay_rules, logs,
                                 existing, item.get("underline", "mix"), yt_points, bool(item.get("yt_focus")), item.get("unit_other", ""),
-                                item.get("grade", ""), pack, item.get("set_passage", ""))
+                                item.get("grade", ""), pack, item.get("set_passage", ""), item.get("stem_hint", ""), item.get("stem_other", ""))
         if questions:
             break
         if round_idx < len(GEN_RETRY_WAITS):
@@ -6935,6 +6946,7 @@ def _generate_qbank_set(sb_factory, gclient, item: Dict, opts: Dict, dna_rules: 
         lv = m.get("difficulty") or item.get("difficulty")
         mi = {**base, "q_type": m["q_type"], "difficulty": lv, "count": 1, "set_id": set_id, "set_no": int(m.get("set_no") or k),
               "set_passage": passage, "label": f"{label} · {m['q_type']} · {lv} (묶음 짝)",
+              "stem_hint": m.get("stem_hint", ""), "stem_other": m.get("stem_other", ""),
               "light": bool(item.get("light_easy")) and lv in ("하", "중")}  # 가벼운 모델은 짝 문제 난이도로 다시 정함
         ok = False
         for _ in range(2):
@@ -12485,6 +12497,8 @@ def final_full_pairs(sb, exam_id: str) -> set:
         return set()
     out = set()
     for q in e.get("questions", []):
+        if q.get("q_type") in ("순서", "삽입"):  # v2.1: 순서 문제의 (A)(B)(C)는 한 글의 단락
+            continue
         psg = re.sub(r"<[^>]+>", " ", str(q.get("passage") or ""))
         if re.match(r"\s*\(A\)\s+[A-Z]", psg) and re.search(r"\s\(B\)\s+[A-Z]", psg):
             out.add(str(q.get("no", "")))
@@ -13411,7 +13425,15 @@ def final_mark_special(plan: List[Dict], slots: List[Dict], assign: List, school
 #   한 문제 칸 2개(이웃한 칸)를 (A)(B) 묶음 하나로 → 문항 수·범위 지문 수는 그대로
 QB_FINAL_PAIR = {("운양고", "고1"): 1}
 FINAL_PAIR_MAX = 2
-FINAL_PAIR_COMBOS = [("추론 (추론 가능·불가)", "추론 (추론 가능·불가)"), ("내용 일치·불일치", "주제"), ("제목", "추론 (추론 가능·불가)")]
+# v2.1: 두 문제의 (유형, 발문)을 실제 운양고1 (A)(B) 묶음 그대로 — 실제로는 두 문제가 늘 서로 다른 것을 물음 (같은 발문 두 번 없음)
+FINAL_PAIR_COMBOS = [
+    (("추론 (추론 가능·불가)", "(A)의 필자의 관점에서 (B)의 현상을 설명한 것으로 가장 적절한 것은?"),
+     ("추론 (추론 가능·불가)", "(A)와 (B)를 읽고 추론할 수 없는 것은?")),  # 26-2 중간 16~17
+    (("내용 일치·불일치", "윗글 (A), (B)를 읽고, 분석한 내용으로 적절하지 않은 것은?"),
+     ("주제", "윗글 (A)의 주제로 가장 적절한 것은?")),  # 26-1 기말 1~2
+    (("제목", "윗글 (A)의 제목으로 가장 적절한 것은?"),
+     ("추론 (추론 가능·불가)", "윗글 (A), (B)를 읽고 추론할 수 있는 내용으로 가장 적절한 것은?")),  # 26-1 기말 19~20
+]
 _FINAL_STOP = set("that this with from have they their there which would about into than them when what were been more most such also some other these those "
                   "only very just over many much your while where because being does could should even then make made each like will same people things".split())
 
@@ -13464,8 +13486,8 @@ def final_mark_pair(plan: List[Dict], slots: List[Dict], assign: List, school: s
         lab = qb_link_label([la, lb], "pair")
         combo = FINAL_PAIR_COMBOS[(r0 + k) % len(FINAL_PAIR_COMBOS)]
         key = uuid.uuid4().hex[:12]
-        for no, (x, t) in enumerate(((t1, combo[0]), (t2, combo[1])), 1):
-            x.update(label=lab, q_type=t, set=key, set_no=no)
+        for no, (x, (t, stem), (_t, other)) in enumerate(((t1, combo[0], combo[1]), (t2, combo[1], combo[0])), 1):
+            x.update(label=lab, q_type=t, set=key, set_no=no, stem_hint=stem, stem_other=other)  # v2.1: 실제 발문
         slots[t2["i"]]["grp"] = slots[t1["i"]]["grp"]
         slots[t1["i"]]["pair_label"] = slots[t2["i"]]["pair_label"] = lab
     return plan
@@ -13506,13 +13528,15 @@ def final_plan_enqueue(plan: List[Dict], by_label: Dict, school: str, grade: str
     tuples = [(by_label[l], t, lv, n) + (({"underline": u},) if u else ()) for (l, t, lv, u), n in groups.items()]
     for key, xs in sets.items():
         xs = sorted(xs, key=lambda x: x.get("set_no", 0))
-        mates = lambda ys: [{"q_type": y["q_type"], "difficulty": y["level"], "set_no": y.get("set_no", 0)} for y in ys]
+        mates = lambda ys: [{"q_type": y["q_type"], "difficulty": y["level"], "set_no": y.get("set_no", 0),
+                             **({"stem_hint": y["stem_hint"], "stem_other": y.get("stem_other", "")} if y.get("stem_hint") else {})} for y in ys]
         if xs[0].get("lead_id"):
             tuples.append((by_label[xs[0]["label"]], xs[0]["q_type"], xs[0]["level"], 1, {"set_lead_id": xs[0]["lead_id"], "set_with": mates(xs)}))
         else:
             lead = next((x for x in xs if x["q_type"] in FINAL_SET_MARK), xs[0])
             tuples.append((by_label[lead["label"]], lead["q_type"], lead["level"], 1,
-                           {"set_id": key, "set_no": lead.get("set_no", 1), "set_with": mates([x for x in xs if x is not lead])}))
+                           {"set_id": key, "set_no": lead.get("set_no", 1), "set_with": mates([x for x in xs if x is not lead]),
+                            **({"stem_hint": lead["stem_hint"], "stem_other": lead.get("stem_other", "")} if lead.get("stem_hint") else {})}))
     if not tuples:
         return 0
     return enqueue_qbank([], [], [], school, 1, True, text_model, api_delay, academy_name, school_name, True, "mix", False,
