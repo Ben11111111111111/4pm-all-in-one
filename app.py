@@ -10015,6 +10015,23 @@ def _qb_passage_picker(key: str, mock_lib: List[Dict], counts: Dict[str, int], o
                     c3.button("✕", key=f"{key}_x_{i}", on_click=drop, args=(i,), help="빼기")
     return st.session_state[key]
 
+# ---- VISION 1권·2권 난이도 안내 (2026-12-01 선생님 요청: 학생들이 VISION을 너무 어려워해서, 2027 1학기 중간고사부터 꼭 상기) ----
+VISION_SPLIT_FROM = (2027, 2, 1)  # 이날(한국 시간)부터 파란 상자로 크게 보임 — 2027 1학기 중간고사 대비를 시작할 무렵
+VISION_SPLIT_NOTE = ("**VISION 1권 = 쉬운 웜업 문제** — 난이도 '하'·'중', 주제·제목·요지·내용 일치 같은 **내용 파악** 위주로. "
+                     "공부한 학생이면 충분히 풀 수 있고, 풀면서 지문 내용을 한 번 더 점검하는 문제로 만들어요. "
+                     "**VISION 2권 = 어려운 문제** — 난이도 '상'·'최상' 위주로.")
+
+
+def qb_vision_split_note():
+    """문제 만들기·시험지 만들기 맨 위 안내: 2027-02-01부터는 파란 상자, 그 전에는 작은 글씨"""
+    from datetime import datetime, timedelta, timezone
+    d = datetime.now(timezone(timedelta(hours=9))).date()
+    if (d.year, d.month, d.day) >= VISION_SPLIT_FROM:
+        st.info("📘 " + VISION_SPLIT_NOTE + " (학생들이 VISION을 너무 어려워해서 2027 1학기 중간고사부터 이렇게 나눠요)")
+    else:
+        st.caption("📘 2027 1학기 중간고사부터: " + VISION_SPLIT_NOTE)
+
+
 def render_qbank_tab(text_model: str, api_delay: int, academy_name: str, school_name: str):
     sb = supabase if IS_CLOUD_DB else None
     ready, err = qb_table_status(sb)
@@ -10037,6 +10054,7 @@ def render_qbank_tab(text_model: str, api_delay: int, academy_name: str, school_
                                                           key="qb_tabs", on_change="rerun")
 
     with t_gen:
+        qb_vision_split_note()
         st.caption("고른 지문 × 유형 × 난이도마다 문제를 만들어 계속 쌓습니다. 같은 지문을 다시 만들면 이미 만든 문제와 다른 포인트로 출제합니다.")
         sel = _qb_passage_picker("qb_gen_labels", mock_lib, label_counts)
         with st.container(key="qb_card_gen_opts"):
@@ -10163,6 +10181,7 @@ def render_qbank_tab(text_model: str, api_delay: int, academy_name: str, school_
                 st.caption("고른 지문에는 아직 쌓인 문제가 없습니다.")
 
     with t_exam:
+        qb_vision_split_note()
         st.caption("고른 번호에서 같은 개수씩 골고루 뽑고, 번호 안에서는 유형을 돌아가며 섞습니다.")
         st.caption("🧭 이럴 때: 지문·유형·문항 수를 마음대로 정해 시험지를 만들 때 · 매주 같은 구성은 '📅 주간 클리닉', 학교 실제 시험과 같은 구성·배점은 왼쪽 '🏁 영T FINAL 모의고사'")
         render_exam_archive(sb, set(by_label), text_model, academy_name, school_name)
