@@ -6583,7 +6583,7 @@ def qb_school_pack_load(sb, dna: Dict = None) -> Dict:
 
 # ---- 출제 규칙 버전 (2026-11-10): 학교 스타일을 담는 규칙을 바꿀 때마다 올리고, 만든 문제에 그때 버전을 남김 ----
 #   버전 기록이 없는 예전 문제는 v1.0으로 봄 (저장된 문제를 고치지 않고 읽을 때만 판단). 실제 기출은 버전 없음
-QB_RULES_VERSION = "2.2"
+QB_RULES_VERSION = "2.3"
 QB_RULES_HISTORY = [
     ("1.0", "~2026-11-09", "학교 스타일·지문 변형 비율·어법 출제 빈도·헷갈림 장치·난이도 판정 (선지 길이 기준 없음)"),
     ("1.1", "2026-11-10", "학년 반영 · 학교·학년·유형별 선지 길이(24~26년 실제 기출 30개 측정) · 상·최상 선지 어휘 기준"),
@@ -6617,6 +6617,8 @@ QB_RULES_HISTORY = [
     ("2.2", "2026-12-01", "FINAL (A)(B) 두 글 묶음 자리는 실제처럼 추론·일치·주제·제목 칸만 (순서·요약문·삽입·빈칸 칸에 넣으면 그 유형이 시험지에서 빠졌음) · "
                           "두 문제 유형은 원래 칸 유형에 가장 가까운 실제 발문 짝 · 만들기 전·저장 전 검수(0원): 한 지문 묶음에서 같은 것을 두 번 묻는 계획은 돈을 쓰기 전에 멈춤 · "
                           "운양고 고1 FINAL 교과서 지문은 순서·어휘·어법 칸으로(26-2 중간 고1 교과서 = 순서 1·낱말 1 — 운양고 졸업생 분석을 기출로 확인)"),
+    ("2.3", "2026-12-04", "FINAL 같은 글 두 번 막기: (A)(B) 두 글 묶음에 쓴 글은 한 문제 칸에 다시 쓰지 않음(은행에서 채우기·빈 칸 다시 만들기도) · "
+                          "다른 칸에 이미 쓴 글은 두 글 묶음으로 묶지 않음 · 그래도 같은 글이 두 곳에 나오면 만들기 전·저장 전에 알림"),
 ]
 
 def qb_ver(r: Dict) -> str:
@@ -9191,10 +9193,12 @@ QB_IMPORT_FILTER = ["함께 섞기", "빼기", "이것만"]
 QB_IMPORT_TYPE_RULES = [  # 위에서부터 먼저 맞는 것 (파일의 '유형' 이름 → 문제 은행 유형)
     (r"서술형.*(어법|고쳐)", "서술형 (어법 수정)"), (r"서술형", "서술형 (조건 영작)"),
     (r"어법.*조합|어법.*것만", "어법 (조합형)"), (r"어법", "어법 (단일)"),
-    (r"낱말|어휘", "낱말 (문맥상)"), (r"삽입", "삽입"), (r"순서", "순서"), (r"무관", "무관한 문장"),
+    (r"^(?!.*빈칸).*(낱말|어휘)", "낱말 (문맥상)"),  # '빈칸 추론(어휘)'는 아래에서 빈칸으로 (2026-12-04)
+    (r"삽입", "삽입"), (r"순서", "순서"), (r"무관", "무관한 문장"),
     (r"요약", "요약문 (A)(B)"), (r"일치\s*조합|불일치\s*조합|보기.*(일치|고른)|(일치|고른).*보기", "<보기> 일치 조합형"),
     (r"소제목|빈칸|연결어|영작|영어\s*표현", "빈칸"),  # '빈칸 추론'은 빈칸 (추론보다 먼저)
-    (r"함축|밑줄\s*의미|지칭", "함축 의미"), (r"제목", "제목"), (r"주제", "주제"), (r"요지|주장", "요지·주장"),
+    (r"지칭|가리키는", "지칭 (가리키는 대상)"), (r"심경", "심경 변화"),  # v1.7에 생긴 유형 (예전에는 지칭을 함축으로, 심경은 못 정해 건너뜀)
+    (r"함축|밑줄\s*의미", "함축 의미"), (r"제목", "제목"), (r"주제", "주제"), (r"요지|주장", "요지·주장"),
     (r"추론", "추론 (추론 가능·불가)"),  # '주제 추론'·'함축 의미 추론'은 위에서 그 유형으로
     (r"일치|답할\s*수\s*없|알\s*수\s*없", "내용 일치·불일치"),
 ]
@@ -9392,7 +9396,12 @@ def qb_import_parse(sb, data: bytes, fname: str, mock_lib: List[Dict]) -> Dict:
                 given, passage = m_.group(1).strip(), passage[m_.end():].strip()
         if qt == "<보기> 일치 조합형" and box:
             box = re.sub(r"\s+(?=[ⓑⓒⓓⓔⓕⓖⓗ]\s)", "\n", box)
-        if qt in QB_MARK_TYPES:
+        # 낱말 '적절하지 않은 것만을 있는 대로' (지문 속 ⓐ~ⓖ + 조합 선지 5개)도 어휘 유형으로 (2026-12-04 선생님: 낱말 조합형도 어휘 문제)
+        combo_vocab = (qt == "낱말 (문맥상)" and bool(re.search(r"있는 대로|모두 고르", stem)) and len(choices) == 5
+                       and all(re.search("[ⓐ-ⓗ]", c) for c in choices) and [c.strip() for c in choices] != list("ⓐⓑⓒⓓⓔ"))
+        if combo_vocab:
+            pass  # 조합 선지를 그대로 둠 (아래 모양 검사도 조합형 기준으로)
+        elif qt in QB_MARK_TYPES:
             if [c.strip() for c in choices] == list("ⓐⓑⓒⓓⓔ"):  # '① ⓐ ② ⓑ …' → 지문 속 ⓐ~ⓔ를 ①~⑤로
                 for a, b in zip("ⓐⓑⓒⓓⓔ", "①②③④⑤"):
                     passage, stem = passage.replace(a, b), stem.replace(a, b)
@@ -9415,7 +9424,9 @@ def qb_import_parse(sb, data: bytes, fname: str, mock_lib: List[Dict]) -> Dict:
                    "import": {"set": str(r.get("수록 시험지", "")).strip(), "kind": kind, "id": imp_id, "date": str(r.get("제작일", "")).strip(),
                               "file": fname, "batch": batch, "orig_type": str(r.get("유형", "")).strip(), "points": str(r.get("배점", "")).strip(),
                               "grade": str(r.get("학년", "")).strip(), "match": how, "no": str(r.get("번호", "")).strip()}}
-        if not qb_shape_ok(content, qt):
+        shape_ok = ((len(set(c.strip() for c in choices)) == 5 and not (set(re.findall("[ⓐ-ⓗ]", " ".join(choices))) - set(re.findall("[ⓐ-ⓗ]", passage))))
+                    if combo_vocab else qb_shape_ok(content, qt))
+        if not shape_ok:
             skipped.append((r, "문제 형식이 맞지 않음 (지문 속 ①~⑤·선택지를 확인해 주세요)"))
             continue
         if diff == QB_GICHUL_LEVEL:
@@ -9546,6 +9557,11 @@ def render_qb_import(sb, mock_lib: List[Dict]):
                         st.session_state.qb_imp_flash = f"🗑️ {b['file']}로 넣은 {b['n']}문항을 지웠어요."
                         st.rerun()
 
+
+def _also_in_short(a: Dict) -> str:
+    """다른 교재에도 실린 지문 표시를 짧게 (번호 칩 옆): '2026올림포스 고2' → '올림포스'"""
+    b = str((a or {}).get("book") or (a or {}).get("exam_key") or "").strip("[] ")
+    return "올림포스" if "올림포스" in b else (re.sub(r"^\d{2,4}\s*", "", b).split()[0] if b else "부교재")
 
 def _qb_is_mock(p: Dict) -> bool:
     return bool(p.get("year") and p.get("month")) and p.get("source_type") not in ("textbook", SUPP_TYPE)
@@ -9993,6 +10009,15 @@ def _qb_passage_picker(key: str, mock_lib: List[Dict], counts: Dict[str, int], o
         g = p.get("exam_key") or extract_group_prefix(p["label"])
         groups.setdefault(g, []).append(p)
         group_of[p["label"]] = g
+    # 다른 교재에도 실린 지문 (2026-12-04: 모의고사 이름으로 바꾼 올림포스 지문): 그 교재 묶음에도 그 교재 번호로 보임 — 고르면 같은 지문(모의고사 이름)
+    for p in lib:
+        for a in p.get("also_in") or []:
+            if a.get("exam_key"):
+                groups.setdefault(a["exam_key"], []).append({**p, "exam_key": a["exam_key"], "source_type": SUPP_TYPE, "book": a.get("book"),
+                                                              "number": a.get("number"), "year": None, "month": None, "_alias": True})
+    for g_, ps_ in groups.items():
+        if any(x.get("_alias") for x in ps_):
+            ps_.sort(key=lambda x: natural_sort_key({"label": str(x.get("number") or x["label"])}))
     order = {p["label"]: i for i, p in enumerate(lib)}
     by_lbl = {p["label"]: p for p in lib}
     st.session_state[key] = [l for l in st.session_state.get(key, []) if l in order]
@@ -10058,7 +10083,11 @@ def _qb_passage_picker(key: str, mock_lib: List[Dict], counts: Dict[str, int], o
             rows = [r for r in rows if r[1]] + ([("기타", rest)] if rest else [])
         else:
             rows = [("번호", ps)]
-        fmt = lambda l: str(by_lbl[l].get("number") or extract_question_number(l) or l) + _qb_sup(chip_n.get(l))
+        num_here = {p["label"]: p.get("number") for p in ps}
+        alias_here = {p["label"] for p in ps if p.get("_alias")}
+        fmt = lambda l: (str(num_here.get(l) or by_lbl[l].get("number") or extract_question_number(l) or l)
+                         + (" ·모의" if l in alias_here else "".join(f" ·{_also_in_short(a)}" for a in (by_lbl[l].get("also_in") or [])))
+                         + _qb_sup(chip_n.get(l)))
         nums_box = st.container(key=f"qbsep_{key}")
         for i, (row_name, row_ps) in enumerate(rows):
             opts = [p["label"] for p in row_ps]
@@ -10067,6 +10096,15 @@ def _qb_passage_picker(key: str, mock_lib: List[Dict], counts: Dict[str, int], o
             with nums_box:
                 _qb_row(row_name).pills("번호", opts, selection_mode="multi", key=pkey, format_func=fmt, label_visibility="collapsed",
                                         on_change=sync, args=(pkey, opts))
+        # 다른 이름으로도 있는 지문 알림 (2026-12-04): 교재 쪽에서는 모의고사 이름을, 모의고사 쪽에서는 실린 교재 번호를
+        if alias_here:
+            st.caption("📘 모의고사 지문이라 모의고사 이름으로 들어가 있어요 (고르면 그 이름으로 담기고, 문제도 그 이름에 쌓여요): "
+                       + ", ".join(f"{p.get('number')} = {p['label']}" for p in ps if p.get("_alias")))
+        tagged = [p for p in ps if not p.get("_alias") and p.get("also_in")]
+        if tagged:
+            st.caption("📘 다른 교재에도 실린 지문: " + ", ".join(
+                f"{p.get('number') or extract_question_number(p['label'])}번 = " + " · ".join(f"{a.get('book', '')} {a.get('number', '')}".strip() for a in p["also_in"])
+                for p in tagged))
 
         here = [p["label"] for p in ps]
         f1 = st.container()
@@ -11988,7 +12026,8 @@ def render_mock_exam_tab(text_model: str, api_delay: int, academy_name: str, sch
                 ekey,
                 options=list(num_to_item.keys()),
                 selection_mode="multi",
-                format_func=lambda n, m=num_to_item, tb=is_textbook, sp=is_supp: (n if tb else (supp_num_text(n) if sp else f"{n}번")) + (" ⚠️" if m[n].get("needs_review") else ""),
+                format_func=lambda n, m=num_to_item, tb=is_textbook, sp=is_supp: (n if tb else (supp_num_text(n) if sp else f"{n}번")) + (" ⚠️" if m[n].get("needs_review") else "")
+                                                                               + "".join(f" ·{_also_in_short(a)}" for a in (m[n].get("also_in") or [])),
                 key=pill_key,
                 label_visibility="collapsed"
             )
@@ -13210,7 +13249,9 @@ def final_assign_groups(rows: List[Dict], slots: List[Dict], labels: List[str], 
     base = {l: i for i, l in enumerate(labels)}
     gs = final_groups(slots)
     singles = [g[0] for g in gs if len(g) == 1]
-    set_labs = {l for l in want if l}
+    # v2.3: 묶음 칸 지문은 한 문제 칸에서 빼는데, (A)(B) 두 글 묶음은 그 안의 각 글도 뺌 (예전에는 'A & B' 이름만 빼서 A·B가 한 문제 칸에 또 들어갈 수 있었음)
+    set_labs = ({p for l in want if l for p in qb_link_parts(l)[1]}
+                | {p for s in slots if s.get("pair_label") for p in qb_link_parts(s["pair_label"])[1]})
     one_labs = [l for l in labels if l not in set_labs]
     one_rows = [r for r in rows if len(_final_row_parts(r, base)) == 1 and _final_row_parts(r, base)[0] in one_labs
                 and int((r.get("content") or {}).get("set_no") or 1) < 2]
@@ -13318,7 +13359,8 @@ def final_fill_plan(slots: List[Dict], assign: List, labels: List[str], target_r
                 t = min(FINAL_SET_PLAIN, key=lambda x: (t_used.get(x, 0), FINAL_SET_PLAIN.index(x)))
             plan.append({"i": i, "label": lab, "q_type": t, "level": "", "why": "set", "set": key, "set_no": no,
                          **({"lead_id": lead["id"]} if lead else {})})
-            cnt[lab] = cnt.get(lab, 0) + 1
+            for p in qb_link_parts(lab)[1]:  # v2.3: (A)(B) 두 글·이어 붙인 지문은 각 글을 쓴 것으로 (한 문제 칸이 그 글을 또 쓰지 않게)
+                cnt[p] = cnt.get(p, 0) + 1
             used_pt.add((lab, t))
             t_used[t] = t_used.get(t, 0) + 1
     # 2) 한 문제 칸
@@ -13345,12 +13387,16 @@ def final_fill_plan(slots: List[Dict], assign: List, labels: List[str], target_r
             if not moved:
                 break
         pre = {i: l for i, l in zip(empty, cur) if l}
+    # v2.3: (A)(B) 두 글 묶음에 쓴 글은 한 문제 칸에 다시 쓰지 않음 (FINAL은 최종 시험이라 같은 글이 두 번 나오면 안 됨 — 2026-12-04 선생님)
+    pair_parts = {p for lab_ in [x["label"] for x in plan] + [r["passage_label"] for r in assign if r is not None]
+                  if QB_LINK_PAIR in str(lab_) for p in qb_link_parts(lab_)[1]}
     for i in sorted(empty, key=lambda i: (i not in pre, i)):  # 안 들어간 지문을 받은 칸 먼저 (그다음 남는 칸이 지문을 고름)
         t = slots[i]["q_type"]
         if i in pre:
             lab = pre[i]
         elif labels:
-            lab = min(labels, key=lambda l: (cnt.get(l, 0), (l, t) in used_pt, _final_hpen(hist, l, t), base[l]))
+            lab = min([l for l in labels if l not in pair_parts] or labels,
+                      key=lambda l: (cnt.get(l, 0), (l, t) in used_pt, _final_hpen(hist, l, t), base[l]))
         else:
             continue
         if t == FINAL_ANY:
@@ -13580,7 +13626,13 @@ def final_mark_pair(plan: List[Dict], slots: List[Dict], assign: List, school: s
         adj = [(by_i[i], by_i[i + 1]) for i in sorted(by_i) if i + 1 in by_i and ok_t(by_i[i]) and ok_t(by_i[i + 1])]
         if not adj:
             break
-        labs = list(dict.fromkeys(x["label"] for x in singles))
+        # v2.3: 이 시험지에서 그 칸 하나에만 쓰인 글만 두 글 묶음으로 (다른 칸·은행에서 채운 칸이 같은 글을 쓰고 있으면 안 묶음)
+        p_slots = {x["i"] for x in plan}
+        n_use = {}
+        for lab_ in [x["label"] for x in plan] + [r["passage_label"] for i_, r in enumerate(assign or []) if r is not None and i_ not in p_slots]:
+            for p in qb_link_parts(lab_)[1]:
+                n_use[p] = n_use.get(p, 0) + 1
+        labs = [l for l in dict.fromkeys(x["label"] for x in singles) if n_use.get(l, 0) == 1]
         if len(labs) < 2:
             break
         la, lb = max(((a, b) for n, a in enumerate(labs) for b in labs[n + 1:]), key=lambda ab: final_topic_sim(body(ab[0]), body(ab[1])))
@@ -13650,7 +13702,32 @@ def final_exam_issues(qs: List[Dict]) -> List[str]:
             if k in seen:
                 out.append(f"{seen[k] + 1}·{i + 1}번: 한 지문 묶음에서 같은 것을 물음 ({qs[i]['q_type']} · '{re.sub(r'<[^>]+>', '', str(st_ or ''))[:45]}')")
             seen[k] = i
+    # v2.3: 같은 글이 두 곳(다른 칸·다른 묶음)에 — (A)(B) 두 글·이어 붙인 지문은 각 글로 셈
+    where = {}
+    for k, r in enumerate(qs or []):
+        grp = (r.get("content") or {}).get("set_id") or f"#{k}"
+        for p in qb_link_parts(r.get("passage_label", ""))[1]:
+            where.setdefault(p, {}).setdefault(grp, k + 1)
+    for p, gs_ in where.items():
+        if len(gs_) > 1:
+            out.append(f"같은 글이 두 곳에: {p} ({'·'.join(str(n) for n in sorted(gs_.values()))}번)")
     return out
+
+
+def final_overlap_issues(slots: List[Dict], assign: List, plan: List[Dict]) -> List[str]:
+    """v2.3 만들기 전 알림 (0원): 채운 칸 + 새로 만들 계획에서 같은 글이 두 곳(다른 칸·다른 묶음)에 쓰이는지
+    (A)(B) 두 글 묶음·이어 붙인 지문은 각 글로 셈 · 지문이 칸보다 적어 어쩔 수 없이 다시 쓰는 경우도 알려 줌"""
+    head = {}
+    for g in final_groups(slots or []):
+        for i in g:
+            head[i] = g[0]
+    lab_at = {i: r["passage_label"] for i, r in enumerate(assign or []) if r is not None}
+    lab_at.update({x["i"]: x["label"] for x in plan or []})
+    where = {}
+    for i, lab in lab_at.items():
+        for p in qb_link_parts(lab)[1]:
+            where.setdefault(p, set()).add(head.get(i, i))
+    return [f"같은 글이 두 곳에: {p} ({'·'.join(str(h + 1) for h in sorted(hs))}번 칸)" for p, hs in where.items() if len(hs) > 1]
 
 # ---- v2.2 교과서 지문 자리 (2026-12-01) ----
 #   실제 운양고 26-2 중간 고1(이번 선생님): 교과서 지문은 5번 낱말·6번 순서(+논술형 1)뿐, 나머지는 모의고사
@@ -14574,6 +14651,10 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
                          use_container_width=True, key="final_make")
         again = b2.button("🔀 다른 조합으로 다시 뽑기", disabled=("final_built" not in st.session_state and not make) or draft is not None,
                           use_container_width=True, key="final_again")
+    if fresh and sel and fplan:
+        ov = final_overlap_issues(slots, [None] * len(slots), fplan)  # v2.3 같은 글 두 번 알림 (0원)
+        if ov:
+            st.warning("⚠️ 같은 글이 두 번 나와요 (고른 지문이 칸보다 적어요): " + " / ".join(ov[:6]) + (f" 외 {len(ov) - 6}개" if len(ov) > 6 else ""))
     if not series:
         st.caption("시험 이름을 먼저 정해 주세요 (예: 26년 2학기 기말).")
     elif draft is not None:
@@ -14678,6 +14759,9 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
                        + ". 그 칸만 다시 만들거나, 빈 칸은 둔 채 저장할 수 있어요.")
             if plan2:
                 cost2 = final_plan_cost(text_model, plan2)
+                ov2 = final_overlap_issues(v_slots, v_assign, plan2)  # v2.3 같은 글 두 번 알림 (0원)
+                if ov2:
+                    st.warning("⚠️ 같은 글이 두 번 나와요: " + " / ".join(ov2[:6]) + (f" 외 {len(ov2) - 6}개" if len(ov2) > 6 else ""))
                 if final_plan_issues(plan2):
                     st.error("⛔ 만들기 전 검수: " + " / ".join(final_plan_issues(plan2)))
                 elif st.button(f"🛠️ 빈 {len(plan2)}칸 다시 만들기 · 약 {cost2:,.0f}원", key="final_draft_retry"):
@@ -14703,6 +14787,10 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
                 if use_fix:
                     a2, plan = a3, plan3
         plan = final_mark_sent(plan, v_slots, a2, school, grade, view["round"], by_label)  # v1.6: 문장 밑줄 '있는 대로' 어법
+        ov = final_overlap_issues(v_slots, a2, plan)  # v2.3 같은 글 두 번 알림 (0원)
+        if ov:
+            st.warning("⚠️ 같은 글이 두 번 나와요: " + " / ".join(ov[:6]) + (f" 외 {len(ov) - 6}개" if len(ov) > 6 else "")
+                       + " — 고른 지문이 칸보다 적거나, 은행에서 채운 문제가 같은 글을 써요.")
         if plan:
             n_one = sum(1 for x in plan if x.get("why") in ("cover", "empty"))
             n_setk = len({x["set"] for x in plan if x.get("set")})
@@ -14722,7 +14810,9 @@ def render_final_tab(text_model: str, api_delay: int, academy_name: str, school_
     tea = render_final_exam(qs, {**meta, "with_answers": True})
     iss_q = final_exam_issues(qs)  # 저장 전 검수 (0원)
     if iss_q:
-        st.error("🔎 저장 전 검수: " + " / ".join(iss_q) + " — 실제 기출에서는 한 지문 묶음의 두 문제가 늘 다른 것을 물어요.")
+        st.error("🔎 저장 전 검수: " + " / ".join(iss_q)
+                 + (" — 실제 기출에서는 한 지문 묶음의 두 문제가 늘 다른 것을 물어요." if any("같은 것을 물음" in x for x in iss_q) else "")
+                 + (" — FINAL은 최종 시험이라 같은 글은 한 번만 나와야 해요." if any(x.startswith("같은 글이") for x in iss_q) else ""))
     d1, d2, d3 = st.columns([1, 1, 1.3])
     d1.download_button("📥 학생용 HTML", stu, f"{FINAL_TITLE} {view['round']}회차 학생용.html", "text/html", use_container_width=True, key="final_dl1")
     d2.download_button("📥 교사용 HTML (정답·해설)", tea, f"{FINAL_TITLE} {view['round']}회차 교사용.html", "text/html", use_container_width=True, key="final_dl2")
