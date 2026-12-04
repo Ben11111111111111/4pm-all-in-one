@@ -9732,6 +9732,90 @@ def qb_clinic_plan(summary: List[Dict], passages: List[Dict], short: Dict[str, i
     by = {p["label"]: p for p in passages}
     return [(by[l], t, lv, n) for (l, t, lv), n in plan.items()]
 
+
+# ---- 문제 만들기 '총 개수로 골고루' (2026-12-04 선생님 요청: 시험범위 전체에서 상·중·하 골고루 300개처럼 총 개수로 만들기) ----
+QB_GEN_MAX_PER_JOB = 5  # 작업 한 건에 만드는 문제 수 상한 ('지문·유형마다' 개수 칸의 최대와 같음)
+
+
+def qb_gen_have(summary: List[Dict], passages: List[Dict], combos: List[tuple], school: str) -> Dict[tuple, int]:
+    """고른 지문 × (유형, 난이도) 칸마다 이미 쌓인 변형문제 수 (같은 학교 스타일만, 실제 기출은 빼고)"""
+    labs, cset = {p["label"] for p in passages}, set(combos)
+    have: Dict[tuple, int] = {}
+    for r in summary:
+        if r.get("school") == school and r["passage_label"] in labs and (r["q_type"], r["difficulty"]) in cset:
+            k = (r["passage_label"], r["q_type"], r["difficulty"])
+            have[k] = have.get(k, 0) + 1
+    return have
+
+
+def qb_even_plan(passages: List[Dict], combos: List[tuple], total: int, have: Dict[tuple, int] = None, seed: int = 7) -> List[tuple]:
+    """총 total문제를 난이도 → 유형 → 지문 순서로 고르게 나눔 → [(지문, 유형, 난이도, 문제 수)]
+    have(qb_gen_have)를 주면 이미 쌓인 문제까지 세어, 적게 쌓인 난이도·유형·지문 칸부터 채움 (없는 유형·모자란 칸 먼저).
+    한 칸이 5문제를 넘으면 5문제씩 작업 여러 건으로 나눔"""
+    if not passages or not combos or total <= 0:
+        return []
+    rnd = random.Random(seed)  # 같은 조건이면 화면을 다시 그려도 같은 결과
+    have = have or {}
+    labels = [p["label"] for p in passages]
+    levels = list(dict.fromkeys(lv for _, lv in combos))
+    types_of = {lv: [t for t, l in combos if l == lv] for lv in levels}
+    cell = {(l, t, lv): have.get((l, t, lv), 0) for l in labels for t, lv in combos}
+    lv_tot = {lv: sum(cell[(l, t, lv)] for l in labels for t in types_of[lv]) for lv in levels}
+    lt_tot = {(t, lv): sum(cell[(l, t, lv)] for l in labels) for t, lv in combos}
+    p_tot = {l: sum(cell[(l, t, lv)] for t, lv in combos) for l in labels}
+    t_new: Dict[str, int] = {}
+    add: Dict[tuple, int] = {}
+    for _ in range(int(total)):
+        lv = min(levels, key=lambda x: (lv_tot[x] / len(types_of[x]), rnd.random()))  # 유형 수가 다른 난이도도 유형당 개수로 비교
+        t = min(types_of[lv], key=lambda x: (lt_tot[(x, lv)], t_new.get(x, 0), rnd.random()))
+        l = min(labels, key=lambda x: (cell[(x, t, lv)], p_tot[x], rnd.random()))
+        k = (l, t, lv)
+        cell[k] += 1
+        lv_tot[lv] += 1
+        lt_tot[(t, lv)] += 1
+        p_tot[l] += 1
+        t_new[t] = t_new.get(t, 0) + 1
+        add[k] = add.get(k, 0) + 1
+    by = {p["label"]: p for p in passages}
+    t_order = {t: i for i, (t, _) in enumerate(combos)}
+    out = []
+    for (l, t, lv), n in sorted(add.items(), key=lambda kv: (labels.index(kv[0][0]), t_order[kv[0][1]], QB_LEVELS.index(kv[0][2]))):
+        while n > 0:
+            c = min(n, QB_GEN_MAX_PER_JOB)
+            out.append((by[l], t, lv, c))
+            n -= c
+    return out
+
+
+def qb_even_plan_note(plan: List[tuple], combos: List[tuple], passages: List[Dict], have: Dict[tuple, int], fill_gaps: bool):
+    """'총 개수로 골고루'로 나눈 결과: 난이도별·지문별 개수 한 줄 + 유형 × 난이도 표(괄호는 이미 쌓인 수)"""
+    levels = [lv for lv in QB_LEVELS if any(l == lv for _, l in combos)]
+    types = list(dict.fromkeys(t for t, _ in combos))
+    new = {}
+    per_p = {p["label"]: 0 for p in passages}
+    for p, t, lv, n in plan:
+        new[(t, lv)] = new.get((t, lv), 0) + n
+        per_p[p["label"]] += n
+    lv_new = {lv: sum(n for (_, l), n in new.items() if l == lv) for lv in levels}
+    ps = list(per_p.values())
+    st.markdown("<div class='qb-note'>새로 만들 문제: " + " · ".join(f"{lv} <b>{lv_new[lv]}</b>" for lv in levels)
+                + f" · 지문마다 <b>{min(ps)}~{max(ps)}개</b> · 유형마다 <b>{min(sum(new.get((t, l), 0) for l in levels) for t in types)}"
+                f"~{max(sum(new.get((t, l), 0) for l in levels) for t in types)}개</b>"
+                + (" · 이미 쌓인 문제가 적은 칸부터 채웠어요" if fill_gaps and have else "") + "</div>", unsafe_allow_html=True)
+    with st.expander("📋 나눈 결과 보기 (유형 × 난이도" + (", 괄호는 이미 쌓인 수)" if fill_gaps else ")")):
+        rows = []
+        for t in types:
+            row = {"유형": t}
+            for lv in levels:
+                if (t, lv) not in set(combos):
+                    row[lv] = ""
+                    continue
+                h = sum(v for (_, tt, ll), v in have.items() if tt == t and ll == lv)
+                row[lv] = f"{new.get((t, lv), 0)}" + (f" ({h})" if fill_gaps else "")
+            row["합계"] = sum(new.get((t, lv), 0) for lv in levels)
+            rows.append(row)
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+
 def render_weekly_clinic(sb, mock_lib: List[Dict], by_label: Dict, summary: List[Dict], label_counts: Dict,
                          text_model: str, api_delay: int, academy_name: str, school_name: str):
     st.caption("그 주에 배운 지문을 주차로 저장해 두고, 그 지문으로 만든 변형문제만 모아 클리닉 미니모의고사를 만들어요 "
@@ -10098,7 +10182,20 @@ def render_qbank_tab(text_model: str, api_delay: int, academy_name: str, school_
             # 난이도마다 만들 문제 수 (지문 × 유형마다) = 난이도 비중 (예: 최상 3 · 상 2 · 중 1 → 50% · 33% · 17%)
             lv_n = {}
             levels = [lv for lv in QB_LEVELS if lv in levels]  # 누른 순서와 관계없이 최상·상·중·하 순서로
-            if levels:
+            # 개수 정하기: 지문·유형마다 난이도별 개수(예전 방식) / 총 개수를 정하면 지문·유형·난이도에 골고루 (2026-12-04)
+            count_mode = _qb_row("개수 정하기").segmented_control(
+                "개수 정하기", ["지문·유형마다", "총 개수로 골고루"], default="지문·유형마다", key="qb_gen_cmode", label_visibility="collapsed",
+                help="총 개수로 골고루: 예) 300 → 고른 지문·유형·난이도에 고르게 나눠 300문제만 만들어요 (지문·유형이 많으면 칸마다 0~1개)") or "지문·유형마다"
+            gen_total, fill_gaps = 0, False
+            if count_mode == "총 개수로 골고루":
+                lv_n = {lv: 1 for lv in levels}  # 아래 유형×난이도 조합을 만들 때만 씀 (실제 개수는 qb_even_plan이 나눔)
+                t_cols = _qb_row("총 문제 수").columns([1.3, 6.7], vertical_alignment="center")
+                gen_total = int(t_cols[0].number_input("총 문제 수", 1, 2000, 300, step=10, key="qb_gen_total", label_visibility="collapsed"))
+                fill_gaps = t_cols[1].toggle("이미 쌓인 문제가 적은 칸부터 (없는 유형·모자란 난이도·지문 먼저)", value=True, key="qb_gen_fill",
+                                             help="켜면: 같은 학교 스타일로 이미 쌓인 문제까지 세어서, 적게 쌓인 난이도 → 유형 → 지문 순서로 채워요. "
+                                                  "추가로 만들 때 켜 두면 은행 전체가 고르게 맞춰져요. "
+                                                  "끄면: 이미 쌓인 문제와 상관없이 이번에 만드는 문제만 고르게 나눠요.")
+            elif levels:
                 n_cols = _qb_row("난이도별 개수").columns([1.1] * len(levels) + [max(1.0, 8 - 1.1 * len(levels))], vertical_alignment="bottom")
                 for i, lv in enumerate(levels):
                     lv_n[lv] = int(n_cols[i].number_input(f"{lv} (문제)", 0, 5, 2, key=f"qb_gen_n_{lv}",
@@ -10163,23 +10260,33 @@ def render_qbank_tab(text_model: str, api_delay: int, academy_name: str, school_
                             f"{len(gen_ps[0]['body_text'].split())}단어 · 시험지를 만들 때 묶은 지문을 모두 고르면 함께 뽑혀요</div>", unsafe_allow_html=True)
         combos = list(dict.fromkeys(("어법 (조합형)" if (t == "어법 (단일)" and lv == "최상") else t, lv)
                                     for t in q_types for lv in levels if lv_n.get(lv, 0) > 0))
-        n_jobs = len(gen_ps) * len(combos)
+        if count_mode == "총 개수로 골고루":
+            gen_have = qb_gen_have(summary, gen_ps, combos, school) if fill_gaps else {}
+            gen_plan = qb_even_plan(gen_ps, combos, gen_total, gen_have)
+        else:
+            gen_plan = [(p, t, lv, lv_n[lv]) for p in gen_ps for t, lv in combos]
+        n_jobs = len(gen_plan)
         if "어법 (단일)" in q_types and "최상" in levels:
             st.caption("💡 어법 최상은 실제 내신처럼 '옳은/틀린 것만을 있는 대로 고른 것'(ⓐ~ⓗ 조합형)으로 만듭니다.")
-        n_q = len(gen_ps) * sum(lv_n[lv] for _, lv in combos)
+        n_q = sum(x[3] for x in gen_plan)
+        if n_jobs and count_mode == "총 개수로 골고루":
+            qb_even_plan_note(gen_plan, combos, gen_ps, gen_have, fill_gaps)
         if n_jobs:
-            cost = len(gen_ps) * sum(qb_job_cost_krw(light_model_for(text_model) if (light_easy and lv in ("하", "중")) else text_model, lv_n[lv], verify, batch)
-                                  for _, lv in combos)
+            cost = sum(qb_job_cost_krw(light_model_for(text_model) if (light_easy and lv in ("하", "중")) else text_model, n, verify, batch)
+                       for _, _, lv, n in gen_plan)
             when = "결과는 보통 몇 분~몇 시간, 길면 24시간 뒤" if batch else f"예상 시간 약 {max(1, n_jobs * 40 // 60)}분"
             st.caption(f"📦 작업 {n_jobs}건 · 문제 약 {n_q}개 · 예상 비용 약 {cost:,.0f}원 (문제당 약 {cost / max(1, n_q):,.0f}원){' · 💸 반값' if batch else ''} · "
                        f"{when} (창을 닫아도 서버에서 계속)")
-            st.caption("💡 난이도별 개수를 늘리면 지문·규칙을 읽는 고정 비용을 함께 나눠 문제당 값이 내려가요 (1개 → 2개 → 3개로 갈수록 싸지고, 그 뒤로는 차이가 작아요).")
+            st.caption("💡 난이도별 개수를 늘리면 지문·규칙을 읽는 고정 비용을 함께 나눠 문제당 값이 내려가요 (1개 → 2개 → 3개로 갈수록 싸지고, 그 뒤로는 차이가 작아요)."
+                       if count_mode != "총 개수로 골고루" else
+                       "💡 칸마다 1개씩 만들면 문제당 값이 조금 비싸요 (지문·규칙을 읽는 고정 비용). 정답 검증에서 떨어진 문제는 빠져서 실제로는 조금 적게 쌓일 수 있어요.")
         if st.button("🚀 변형문제 생성 시작", type="primary", disabled=not n_jobs, key="qb_gen_btn"):
-            used_lv = [lv for lv in levels if lv_n.get(lv, 0) > 0]
-            n = enqueue_qbank(gen_ps, q_types, used_lv, school, max(lv_n.values()), verify, text_model, api_delay, academy_name, school_name, light_easy, underline,
-                              batch, yt_focus, plan=[(p, t, lv, lv_n[lv]) for p in gen_ps for t, lv in combos],
-                              note=f"{school}{'' if gen_grade == '지문 따라' else ' ' + gen_grade} · " + " · ".join(f"{lv} {lv_n[lv]}" for lv in used_lv) + "문제씩",
-                              grade="" if gen_grade == "지문 따라" else gen_grade)
+            used_lv = list(dict.fromkeys(x[2] for x in gen_plan))
+            g_txt = f"{school}{'' if gen_grade == '지문 따라' else ' ' + gen_grade} · "
+            note = (g_txt + f"총 {n_q}문제 골고루" + (" (적게 쌓인 칸 먼저)" if fill_gaps else "") if count_mode == "총 개수로 골고루"
+                    else g_txt + " · ".join(f"{lv} {lv_n[lv]}" for lv in used_lv) + "문제씩")
+            n = enqueue_qbank(gen_ps, q_types, used_lv, school, max(x[3] for x in gen_plan), verify, text_model, api_delay, academy_name, school_name, light_easy,
+                              underline, batch, yt_focus, plan=gen_plan, note=note, grade="" if gen_grade == "지문 따라" else gen_grade)
             st.session_state.gen_flash = f"✅ 변형문제 {n}건을 생성 작업에 추가했습니다. 위 작업 칸에서 진행 상황을 볼 수 있어요."
             st.rerun()
 
