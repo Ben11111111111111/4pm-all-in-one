@@ -12,3 +12,4 @@
 - 저장된 데이터 구조(`voca_list`, `summaries`, `analysis` 등 키 이름)를 바꿀 때는 기존 데이터를 읽어 변환하는 코드도 함께 넣는다.
 - API 키·비밀번호는 `.streamlit/secrets.toml`(로컬) / Streamlit Cloud Secrets에만 둔다. 코드에 하드코딩 금지.
 - 수정 후 `streamlit run app.py`로 로컬 확인, push는 사용자 확인 후에만.
+- 돈이 드는 작업(앱의 AI API 호출: 생성·검토·수정·재풀이·번역 등)은 시작 전에 예상 금액(원)을 말하고, 사용자가 허락한 뒤에만 실행한다. 작업 중 금액이 예상보다 커지면 멈추고 다시 묻는다. 다른 세션에 맡길 때도 같다.
