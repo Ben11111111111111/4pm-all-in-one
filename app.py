@@ -2036,6 +2036,12 @@ def build_css_victory(h_img, f_img, e_img):
     .gp-item {{ font-size: 10.5px; line-height: 1.5; color: #334155; margin-bottom: 6px; word-break: keep-all; }}
     .gp-item:last-child {{ margin-bottom: 0; }}
     .gp-item b {{ color: #b45309; }}
+    /* 2026-12-15~ 기출 기준 표시: 유력한 자리(문장당 1개)는 진한 형광펜 + 빨간 번호, POINT 칸에 기출 순위·틀린 형태 */
+    .gp-mark.gp-likely {{ background: linear-gradient(transparent 40%, #ffc46b 40%, #ffc46b 92%, transparent 92%); font-weight: 900; }}
+    .gp-likely .gp-num, .gp-item.likely .gp-num {{ background: #e11d48; }}
+    .gp-wrong {{ color: #e11d48; font-weight: 700; white-space: nowrap; }}
+    .gp-tag {{ display: block; margin-top: 1px; font-size: 9px; color: #64748b; }}
+    .gp-tag.likely {{ color: #e11d48; font-weight: 900; }}
     @media print {{ .gp-panel {{ flex-basis: 52mm; }} }}
     </style>"""
 
@@ -2044,8 +2050,9 @@ GP_MARK_RE = re.compile(r'\{(\d{1,2}):(.*?)\}', re.DOTALL)
 def strip_grammar_marks(text: str) -> str:
     return GP_MARK_RE.sub(r'\2', str(text or ""))
 
-def highlight_syntax(text):
-    """[어구](S) 구문 표시를 ruby로 바꾸고, {번호:표현} 어법 마커를 번호 하이라이트로 바꿈"""
+def highlight_syntax(text, strong=()):
+    """[어구](S) 구문 표시를 ruby로 바꾸고, {번호:표현} 어법 마커를 번호 하이라이트로 바꿈
+    strong: 출제 가능성이 특히 높은(유력) 마커 번호들 → 진한 표시"""
     raw = str(text or "")
 
     def keep_or_drop(m):
@@ -2060,7 +2067,10 @@ def highlight_syntax(text):
     pattern = r'\[(.*?)\]\s*\(([SVOCM])\)'
     replacement = r'<ruby class="syntax-ruby st-\2"><span class="syntax-text">\1</span><rt>(\2)</rt></ruby>'
     text = re.sub(pattern, replacement, text, flags=re.DOTALL)
-    text = re.sub(r'\x00(\d+)\x01(.*?)\x02', r'<span class="gp-mark"><span class="gp-num">\1</span>\2</span>', text, flags=re.DOTALL)
+    strong = {str(n) for n in strong}
+    text = re.sub(r'\x00(\d+)\x01(.*?)\x02',
+                  lambda m: f'<span class="gp-mark{" gp-likely" if m.group(1) in strong else ""}"><span class="gp-num">{m.group(1)}</span>{m.group(2)}</span>',
+                  text, flags=re.DOTALL)
     return text.replace("\x00", "").replace("\x01", "").replace("\x02", "")
 
 def render_victory(p):
@@ -2082,9 +2092,14 @@ def render_victory(p):
         <div class="keyword-grid">{kw_html}</div>
     </div>
     """
+    # 2026-12-15부터 만든 한판승: 어법 POINT에 기출 개념·틀린 형태·유력 표시가 있음 (예전 것은 그대로 보임)
+    #   한 권을 두 학교가 같이 쓰므로 개념마다 학교별 기출 순위를 함께 적음 (예: 운양 1위 · 제일 8위)
+    g_ranks = ({s.replace("고", ""): {c: i for i, c in enumerate(grammar_basis(s)["rank"], start=1)} for s in QB_GRAMMAR_FREQ}
+               if p.get("grammar_basis") else {})
     rows_html = ""
     for sent_idx, row in enumerate(analysis_list, start=1):
-        eng_highlighted = highlight_syntax(row.get('eng', ''))
+        likely_nos = [g.get("no") for g in row.get("grammar_points", []) or [] if g.get("likely")]
+        eng_highlighted = highlight_syntax(row.get('eng', ''), likely_nos)
         vocab_list = row.get("sentence_vocab", [])
         vocab_html = ""
         if vocab_list:
@@ -2101,10 +2116,16 @@ def render_victory(p):
         grammar_html = ""
         panel_html = ""
         if points:
-            items = "".join(
-                f'<div class="gp-item"><span class="gp-num">{esc(g.get("no", i))}</span><b>{esc(g.get("title", ""))}</b> : {esc(g.get("explain", ""))}</div>'
-                for i, g in enumerate(points, start=1)
-            )
+            def _gp_item(i, g):
+                likely = bool(g.get("likely"))
+                tag = ""
+                if g.get("concept") and g_ranks:
+                    ranks = " · ".join(f'{s} {r[g["concept"]]}위' if g["concept"] in r else f"{s} –" for s, r in g_ranks.items())
+                    tag = f'<span class="gp-tag{" likely" if likely else ""}">{"★ 유력 · " if likely else ""}{esc(g["concept"])} · {ranks}</span>'
+                wrong = f' <span class="gp-wrong">↔ {esc(g["wrong"])} (X)</span>' if str(g.get("wrong", "") or "").strip() else ""
+                return (f'<div class="gp-item{" likely" if likely else ""}"><span class="gp-num">{esc(g.get("no", i))}</span>'
+                        f'<b>{esc(g.get("title", ""))}</b> : {esc(g.get("explain", ""))}{wrong}{tag}</div>')
+            items = "".join(_gp_item(i, g) for i, g in enumerate(points, start=1))
             panel_html = f'<div class="gp-panel"><div class="gp-title">+ 어법 POINT</div>{items}</div>'
         elif row.get("grammar"):
             grammar_html = f'<div class="inline-grammar-box"><b>💡 Grammar Point</b> : {esc(row.get("grammar"))}</div>'
@@ -2886,10 +2907,14 @@ SCHEMA_VICTORY = {
                             "type": "object",
                             "properties": {
                                 "no": {"type": "integer", "description": "eng 안의 {번호:표현} 마커 번호"},
+                                "expr": {"type": "string", "description": "그 마커 안에 넣은 표현 그대로 (마커 기호 없이)"},
+                                "concept": {"type": "string", "description": "기출 어법 개념 이름 ([학교 기출 어법 출제 기준]의 이름 그대로)"},
                                 "title": {"type": "string", "description": "어법 항목 이름 (예: 명사절 접속사 that)"},
-                                "explain": {"type": "string", "description": "구조 + 짧은 해석 (예: show [타동사] + [목적어 명사절] : \"~을 보여준다\")"}
+                                "explain": {"type": "string", "description": "구조 + 짧은 해석 (예: show [타동사] + [목적어 명사절] : \"~을 보여준다\")"},
+                                "wrong": {"type": "string", "description": "시험에서 이 자리를 틀리게 바꿔 낼 형태 하나 (예: is, basing, that). 없으면 빈 문자열"},
+                                "likely": {"type": "boolean", "description": "이 문장에서 출제 가능성이 가장 높은 자리면 true (문장당 최대 1개)"}
                             },
-                            "required": ["no", "title", "explain"]
+                            "required": ["no", "expr", "concept", "title", "explain", "wrong", "likely"]
                         }
                     },
                     "essay_candidate": {"type": "boolean", "description": "학교 서술형 기출 DNA에 비추어 서술형으로 나올 가능성이 가장 높은 문장이면 true (지문당 보통 1문장)"},
@@ -3026,13 +3051,21 @@ VICTORY_PROMPT = """너는 한국 고등학생 영어 내신용 '한판승' 교�
    - eng: 문장에 끊어 읽기 표시(/)를 삽입해라. 단, 종속절의 자잘한 주어/동사가 아닌 **문장 전체의 메인 주어(S), 본동사(V), 메인 목적어(O), 메인 보어(C)**만 표시하고, 관계대명사절 등 나머지는 묶어서 수식어구(M)로 처리해라.
    ★(중요) 표시 형태는 반드시 해당 어구를 대괄호로 묶고 바로 뒤에 괄호로 기호를 붙여라.
    (예시: [Factors](S) / [such as team chemistry, which is related to how well people get along,](M) / [will likely remain](V) / [difficult to measure](C).)
-   ★(어법 위치 표시) 내신 어법·서술형에 나올 만한 핵심 표현 1~4개를 eng 안에서 {번호:표현} 형태로 감싸라. 번호는 문장마다 1부터 시작한다.
+   ★(어법 위치 표시) 아래 [학교 기출 어법 출제 기준]의 개념 목록에 있는 문법만 표시한다. 이 문장에서 학교 시험에 어법 밑줄·서술형(배열·영작·어법 수정)으로 나올 만한 자리를 많이 나온 개념부터 골라, 모든 문장마다 1~4개(보통 2~3개)를 eng 안에서 {번호:표현} 형태로 감싸라. 번호는 문장마다 1부터 시작한다.
+     · 수일치(주어-동사, 관계사절 동사), 병렬, 관계사, 분사, to부정사·동명사, 형용사/부사 같은 목록 개념은 거의 모든 문장에 있으니 빠뜨리지 마라.
+     · 목록에 없는 문법(명령문, 진행형 같은 시제 이름 설명, because·when 같은 접속사 뜻 풀이)은 표시하지 않는다.
+     · grammar_points에 쓴 번호는 반드시 eng 안에도 같은 번호의 마커로 있어야 한다 (마커 개수 = grammar_points 개수).
      · 마커는 반드시 하나의 [ ](X) 대괄호 안쪽에만 넣거나, 대괄호 묶음 전체를 바깥에서 감싸야 한다. 대괄호 경계를 가로지르면 안 된다.
      · 마커 안의 단어는 원문 그대로 두고, 마커를 지우면 원래 eng와 똑같아야 한다.
      (예시: [Many real-world situations](S) / [{1:show that}](V) [strategies {2:based on self-interest} can {3:lead to bad outcomes}](O) / [for the individual {4:as well as the group}](M).)
    - grammar_points: eng의 마커 번호마다 하나씩, 번호 순서대로 작성.
+     · expr: 그 마커 안에 넣은 표현을 그대로 (마커 기호·대괄호 없이, 예: "based on self-interest")
+     · concept: 그 자리의 기출 개념 이름. 아래 기준의 개념 이름 중 하나를 그대로 쓴다. 그 자리를 틀린 형태로 바꿨을 때 무엇이 틀리는지로 고른다 (예: All we have to do is의 is 자리 → 수일치).
      · title: 어법 항목 이름 (예: "명사절 접속사 that", "과거분사 (명사 수식)", "A as well as B")
      · explain: 구조를 [ ]로 짧게 보여주고 콜론 뒤에 짧은 해석 (예: "show [타동사] + [목적어로 쓰인 명사절 접속사 that] : \\"전략이 ~할 수 있다는 것을 보여준다\\"")
+     · wrong: 시험에서 이 자리를 틀리게 바꿔 낼 형태 하나만, 바뀌는 낱말만 쓴다 (예: are 자리면 "is", based 자리면 "basing", what 자리면 "that"). 배열·영작으로만 나올 자리라 틀린 형태가 마땅하지 않으면 빈 문자열.
+     · likely: 이 문장에서 출제 가능성이 가장 높은 자리 하나만 true. 기준의 '상위 개념'이면서 '자주 쓰는 함정'에 해당하는 자리일 때만 true로 하고, 그런 자리가 없으면 모두 false. wrong이 빈 문자열인 자리는 false.
+{grammar_basis}
    - essay_candidate: 아래 [학교 서술형 출제 DNA]에 비추어 실제 내신 서술형(조건 영작·배열·어법 수정 등)으로 나올 가능성이 **가장 높은** 문장만 true.
      · 지문 전체에서 보통 1문장만 true. 문장이 14개 이상인 긴 지문만 최대 2문장. 기준에 확실히 맞는 문장이 없으면 모두 false로 둔다.
      · 학생이 이 문장 하나만 확실히 외우면 되도록, 가장 출제 가능성이 높은 문장을 골라라.
@@ -3107,6 +3140,13 @@ ESSAY_DNA_FALLBACK = """- 글의 주제문·요지·결론 문장을 우선한�
 - 관계사(what, 관계부사), 분사구문, 가주어/진주어, 간접의문문, 강조구문, 도치, 수동태처럼 영작·배열로 묻기 좋은 구문이 들어 있는 문장을 우선한다.
 - 단순 예시·세부 사항 문장은 고르지 않는다."""
 
+def victory_schema() -> Dict:
+    """한판승 스키마 + 어법 POINT 개념 이름은 기출 개념 목록(공용 기준)에서만 고르게"""
+    sch = copy.deepcopy(SCHEMA_VICTORY)
+    gp = sch["properties"]["analysis"]["items"]["properties"]["grammar_points"]["items"]
+    gp["properties"]["concept"]["enum"] = grammar_all_concepts()
+    return sch
+
 def essay_flag_limit(sentence_count: int) -> int:
     """서술형 출제 가능 표시 개수: 보통 1문장, 14문장 이상 긴 지문은 2문장"""
     return 2 if sentence_count >= 14 else 1
@@ -3123,8 +3163,9 @@ def limit_essay_flags(data: Dict) -> Dict:
     return data
 
 def analyze_passage(label, text, model_name, target_type="victory", core_context: Dict = None, max_retries=5,
-                    dna_rules: str = None, notify=None, gen_client=None, essay_rules: str = None):
-    """notify(msg, level), gen_client: 백그라운드 생성 작업(스레드)에서 st.* 없이 호출할 때 사용"""
+                    dna_rules: str = None, notify=None, gen_client=None, essay_rules: str = None, school: str = ""):
+    """notify(msg, level), gen_client: 백그라운드 생성 작업(스레드)에서 st.* 없이 호출할 때 사용
+    school: 한판승 어법 표시 기준 학교 (운양고·제일고, 모르면 두 학교 합친 기준)"""
     if dna_rules is None:
         dna_rules = st.session_state.exam_dna.get("rules_text", DEFAULT_EXAM_DNA["rules_text"])
     if notify is None:
@@ -3134,8 +3175,9 @@ def analyze_passage(label, text, model_name, target_type="victory", core_context
     if target_type == "victory":
         if essay_rules is None:
             essay_rules = st.session_state.exam_dna.get("essay_rules_text", "")
-        prompt = VICTORY_PROMPT.replace("{essay_dna}", essay_rules or ESSAY_DNA_FALLBACK).replace("{text}", text)
-        schema = SCHEMA_VICTORY
+        prompt = (VICTORY_PROMPT.replace("{essay_dna}", essay_rules or ESSAY_DNA_FALLBACK)
+                  .replace("{grammar_basis}", grammar_basis_prompt(school)).replace("{text}", text))
+        schema = victory_schema()
 
     elif target_type == "anatomy":
         prompt = ANATOMY_PROMPT.replace("{label}", label).replace("{text}", text)
@@ -3210,7 +3252,7 @@ def analyze_passage(label, text, model_name, target_type="victory", core_context
                 notify(f"❌ 반복 오류가 계속되어 생성하지 못했습니다 ({label} - {target_type}, {bad_field})", "error")
                 return None
             if target_type == "victory":
-                result = limit_essay_flags(result)
+                result = normalize_victory_grammar(limit_essay_flags(result), school)
             return result
         except Exception as e:
             error_str = str(e).lower()
@@ -4602,11 +4644,14 @@ def _generate_one_type(sb, gclient, item: Dict, t: str, opts: Dict, dna_rules: s
     if t == "voca":
         core_ctx = next((p.get("data") for p in (_store_get(sb, CORE_FILE, []) or []) if p.get("label") == lbl), None)
 
+    # 한판승은 학교별로 따로 만들지 않음 (2026-12-15 영쌤): 표시 자리는 두 학교 합친 기준으로 고르고, 화면에 학교별 순위를 함께 적음
+    g_school = ""
     data = None
     for round_idx in range(len(GEN_RETRY_WAITS) + 1):
         time.sleep(opts.get("api_delay", 3))
         data = analyze_passage(lbl, text, opts["model"], t, core_context=core_ctx,
-                               dna_rules=dna_rules, notify=note, gen_client=gclient, essay_rules=opts.get("essay_rules", ""))
+                               dna_rules=dna_rules, notify=note, gen_client=gclient, essay_rules=opts.get("essay_rules", ""),
+                               school=g_school)
         if data:
             break
         if round_idx < len(GEN_RETRY_WAITS):
@@ -4629,6 +4674,8 @@ def _generate_one_type(sb, gclient, item: Dict, t: str, opts: Dict, dna_rules: s
         record.update({"image_data_url": "", "image_path": img_path})
     if t != "victory":
         record["school_name"] = item.get("school") or opts.get("school_name", "")
+    else:
+        record["grammar_basis"] = g_school or GRAMMAR_BOTH  # 어법 표시에 쓴 기출 기준 (있으면 화면에 학교별 기출 순위를 보여 줌)
     lib = _store_get(sb, fpath, []) or []
     if not any(p.get("label") == lbl for p in lib):
         lib.append(record)
@@ -5668,13 +5715,12 @@ _QB_GRAMMAR_PICKS: Dict[str, Dict[str, float]] = {}
 
 def qb_grammar_concepts(r: Dict) -> List[str]:
     """어법 문제 한 개가 다룬 개념 목록 (출제 포인트·해설 글에서 찾음)"""
-    t = " ".join(str(x) for x in [(r.get("content") or {}).get("focus", ""), (r.get("content") or {}).get("explanation", "")])
-    return [c for c, pat in QB_GRAMMAR_RE.items() if re.search(pat, t)]
+    return grammar_concepts_in(" ".join(str(x) for x in [(r.get("content") or {}).get("focus", ""), (r.get("content") or {}).get("explanation", "")]))
 
 def _qb_grammar_counter(school: str) -> Dict[str, float]:
     """학교별 개념 사용 횟수 (처음 한 번만 문제 은행에서 읽어 오고, 그 뒤로는 뽑을 때마다 더함)"""
     if school not in _QB_GRAMMAR_PICKS:
-        cnt = {c: 0.0 for c in QB_GRAMMAR_FREQ.get(school, QB_GRAMMAR_FREQ["운양고"])}
+        cnt = {c: 0.0 for c in grammar_basis(school, default="운양고")["freq"]}
         try:
             if IS_CLOUD_DB:
                 res = supabase.table(QB_TABLE).select("content").eq("school", school).in_("q_type", sorted(QB_GRAMMAR_TYPES)).limit(3000).execute()
@@ -5694,7 +5740,7 @@ def qb_question_plans(q_type: str, level: str, school: str, count: int, existing
     plans = [[] for _ in range(count)]
     hard = level in ("상", "최상")
     if q_type in QB_GRAMMAR_TYPES - {"서술형 (조건 영작)"}:
-        freq = QB_GRAMMAR_FREQ.get(school, QB_GRAMMAR_FREQ["운양고"])
+        freq = grammar_basis(school, default="운양고")["freq"]
         used = {c: 0 for c in freq}
         for r in existing:  # 이 지문에서 이미 물은 개념은 덜 뽑히게
             for c in qb_grammar_concepts(r):
@@ -5947,6 +5993,96 @@ QB_VOCAB_TRAPS = """- 운양고·제일고 낱말 문제는 대부분 원문 낱
 - 바로 뒤·앞 문장과 모순되게 바꾸는 방식이 가장 많음(예: 'The few times that they do occur' 앞의 frequently).
 - 형태가 비슷한 혼동어(conservation↔conversion, adherence↔withdrawal, elicit↔eliminate, beneficence↔maleficence, interpersonal↔intrapersonal)도 자주 씀.
 - ⓐ~ⓘ 중 '적절하지 않은 것만 모두 고르기'(2~3개), 영영풀이 일치/불일치, 네모 (A)(B)(C) 어휘 고르기도 출제."""
+
+# ---- 어법 출제 가능성 기준 (공용, 2026-12-15 영쌤 요청) ----
+#   실제 기출 어법 선택지 빈도(QB_GRAMMAR_FREQ·QB_GRAMMAR_DNA)와 함정(QB_GRAMMAR_TRAPS)을 여기서만 꺼내 씀 (복사해 쓰지 않기)
+#   쓰는 곳: 문제은행 어법 문제(꼭 묻는 개념 뽑기·출제 DNA 문구·DNA 화면), 한판승 어법 표시(순위 높은 개념부터, 유력한 자리 굵게)
+#   직보교재(앱 밖에서 만든 PDF)도 같은 빈도표(운양고 524개·제일고 488개 선택지)로 만들었음
+GRAMMAR_BOTH = "운양고·제일고"
+GRAMMAR_TOP_N = 6  # 한판승 '유력' 표시는 학교 순위 이 안의 개념만
+
+def grammar_school_key(school: str) -> str:
+    """'김포제일고'·'제일고2' → '제일고', '운양고1' → '운양고', 그 밖·빈 값 → '' (두 학교 합친 기준)"""
+    s = str(school or "")
+    return next((k for k in QB_GRAMMAR_FREQ if k.replace("고", "") in s), "")
+
+def grammar_concepts_in(text: str) -> List[str]:
+    """글(출제 포인트·해설·어법 POINT 이름)에 나오는 기출 어법 개념 목록"""
+    t = str(text or "")
+    return [c for c, pat in QB_GRAMMAR_RE.items() if re.search(pat, t)]
+
+def grammar_all_concepts() -> List[str]:
+    """두 학교 기출 개념 이름 전체 (한판승 어법 POINT는 이 이름 중에서만 고름)"""
+    return list(dict.fromkeys(c for f in QB_GRAMMAR_FREQ.values() for c in f))
+
+def grammar_total_choices(school: str) -> int:
+    """학교 기출에서 전수 정리한 어법 선택지 수 (개념 목록 합보다 큼)"""
+    m = re.search(r"(\d+)개 선택지", QB_GRAMMAR_DNA.get(school, ""))
+    return int(m.group(1)) if m else sum(QB_GRAMMAR_FREQ.get(school, {}).values())
+
+def grammar_basis(school: str = "", default: str = "") -> Dict:
+    """학교의 어법 출제 가능성 기준. 모르는 학교면 default 학교, default도 없으면 두 학교 비율을 평균한 기준
+    → {"school", "freq": {개념: 기출 선택지 수}, "share": {개념: 비율}, "rank": [많이 나온 순], "total", "dna", "traps"}"""
+    key = grammar_school_key(school) or grammar_school_key(default)
+    if key:
+        freq, total, dna, name = QB_GRAMMAR_FREQ[key], grammar_total_choices(key), QB_GRAMMAR_DNA.get(key, ""), key
+        share = {c: n / total for c, n in freq.items()}
+    else:
+        per = {s: {c: n / grammar_total_choices(s) for c, n in f.items()} for s, f in QB_GRAMMAR_FREQ.items()}
+        concepts = grammar_all_concepts()
+        share = {c: sum(p.get(c, 0) for p in per.values()) / len(per) for c in concepts}
+        freq = {c: sum(f.get(c, 0) for f in QB_GRAMMAR_FREQ.values()) for c in concepts}
+        total, dna, name = sum(grammar_total_choices(s) for s in QB_GRAMMAR_FREQ), "", GRAMMAR_BOTH
+    rank = sorted(share, key=lambda c: -share[c])
+    return {"school": name, "freq": freq, "share": share, "rank": rank, "total": total, "dna": dna, "traps": QB_GRAMMAR_TRAPS}
+
+def grammar_basis_prompt(school: str = "") -> str:
+    """한판승 생성 지시문에 넣을 [학교 기출 어법 출제 기준] 글"""
+    b = grammar_basis(school)
+    src = (f"{b['school']} 실제 기출 어법 선택지 {b['total']}개 분석" if b["school"] != GRAMMAR_BOTH
+           else f"운양고·제일고 실제 기출 어법 선택지 {b['total']}개 분석, 두 학교 비율 평균")
+    rank = " > ".join(f"{c} {b['share'][c] * 100:.1f}%" for c in b["rank"])
+    return (f"[학교 기출 어법 출제 기준 — {src}]\n- 개념 이름과 많이 나온 순서: {rank}\n"
+            f"- 상위 개념: {', '.join(b['rank'][:GRAMMAR_TOP_N])}\n- 자주 쓰는 함정:\n{b['traps']}")
+
+def _place_missing_marks(eng: str, points: List[Dict]) -> str:
+    """AI가 어법 POINT만 쓰고 문장 안 {번호:표현} 표시를 빠뜨렸으면, POINT의 expr(표시할 표현)을 문장에서 찾아 감쌈.
+    이미 다른 표시가 있는 곳과 겹치거나 문장에서 못 찾으면 그대로 둠"""
+    have = {m.group(1) for m in GP_MARK_RE.finditer(eng)}
+    # 따옴표 모양(’ ')과 띄어쓰기 개수가 달라도 같은 표현으로 찾음
+    char_pat = lambda ch: "[’'‘]" if ch in "’'‘" else '[“”"]' if ch in '“”"' else r"\s+" if ch.isspace() else re.escape(ch)
+    for g in points:
+        no, expr = str(g.get("no", "")), re.sub(r"\s+", " ", str(g.get("expr", "") or "")).strip()
+        if not no or no in have or not expr:
+            continue
+        taken = [m.span() for m in GP_MARK_RE.finditer(eng)]
+        for m in re.finditer(r"(?<![A-Za-z])" + "".join(map(char_pat, expr)) + r"(?![A-Za-z])", eng):
+            s, e = m.span()
+            if not any(s < te and ts < e for ts, te in taken):
+                eng = f"{eng[:s]}{{{no}:{eng[s:e]}}}{eng[e:]}"
+                have.add(no)
+                break
+    return eng
+
+def normalize_victory_grammar(data: Dict, school: str = "") -> Dict:
+    """한판승 어법 POINT 정리: 빠진 문장 표시를 채우고, 개념 이름을 기출 목록 이름으로 맞추고,
+    '유력'은 상위 개념이면서 틀린 형태가 있는 자리만 문장당 1개까지"""
+    top = set(grammar_basis(school)["rank"][:GRAMMAR_TOP_N])
+    names = set(grammar_all_concepts())
+    for row in data.get("analysis", []) or []:
+        if row.get("grammar_points") and "eng" in row:
+            row["eng"] = _place_missing_marks(str(row.get("eng", "")), row["grammar_points"])
+        has_likely = False
+        for g in row.get("grammar_points", []) or []:
+            c = str(g.get("concept", "") or "").strip()
+            if c not in names:
+                found = grammar_concepts_in(f"{c} {g.get('title', '')}")
+                c = found[0] if found else ""
+            g["concept"] = c
+            g["wrong"] = re.sub(r"\s*\(\s*X\s*\)\s*$", "", str(g.get("wrong", "") or "")).strip()  # 화면에서 (X)를 붙임
+            g["likely"] = bool(g.get("likely")) and c in top and bool(g["wrong"]) and not has_likely
+            has_likely = has_likely or g["likely"]
+    return data
 
 QB_GRAMMAR_LEVEL = {
     "하": "밑줄 5개(ⓐ~ⓔ), 틀린 것 1~2개. 수 일치·시제·품사(형용사/부사)·동사원형 같은 기본 포인트. '틀린 것만을 고른 것'.",
@@ -6683,7 +6819,8 @@ def qb_build_prompt(label: str, text: str, q_type: str, level: str, school: str,
         avoid_str = "\n[이미 만든 문제의 출제 포인트 — 같은 포인트·같은 정답 구성을 피하고 다른 문장·다른 포인트로 출제]\n" + "\n".join(f"- {a}" for a in avoid[-25:])
     extra = f"\n[서술형 출제 DNA]\n{essay_rules or ESSAY_DNA_FALLBACK}\n" if q_type in QB_ESSAY_TYPES else ""
     if q_type in QB_GRAMMAR_TYPES:
-        extra += f"\n[{school} 실제 기출 어법 출제 DNA — 이 빈도와 함정 패턴을 반영해 밑줄 포인트를 고른다]\n{QB_GRAMMAR_DNA.get(school, '')}\n{QB_GRAMMAR_TRAPS}\n"
+        gb = grammar_basis(school)
+        extra += f"\n[{school} 실제 기출 어법 출제 DNA — 이 빈도와 함정 패턴을 반영해 밑줄 포인트를 고른다]\n{gb['dna']}\n{gb['traps']}\n"
     elif q_type == "낱말 (문맥상)":
         extra += f"\n[운양고·제일고 실제 기출 어휘 출제 패턴]\n{QB_VOCAB_TRAPS}\n"
     if q_type in QB_CHOICE_TYPES:
@@ -12437,9 +12574,9 @@ def render_dna_board():
     for col, sc, cls, color in zip(cols, QB_SCHOOLS, ["u", "j"], ["#0047AB", "#b91c1c"]):
         s_ = stats.get(sc, {})
         grades = " · ".join(f"{g} {n}회" for g, n in (s_.get("grades") or {}).items())
-        gfreq = sorted(QB_GRAMMAR_FREQ.get(sc, {}).items(), key=lambda x: -x[1])
-        m_tot = re.search(r"(\d+)개 선택지", QB_GRAMMAR_DNA.get(sc, ""))  # 전수 정리한 선택지 수 (개념 목록 합보다 큼)
-        g_total = int(m_tot.group(1)) if m_tot else sum(v for _, v in gfreq)
+        gb = grammar_basis(sc)
+        gfreq = sorted(gb["freq"].items(), key=lambda x: -x[1])
+        g_total = gb["total"]  # 전수 정리한 선택지 수 (개념 목록 합보다 큼)
         rate = QB_SENTENCE_RATE.get(sc, {})
         if sc == "운양고":
             how = [
